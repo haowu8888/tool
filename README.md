@@ -4,23 +4,85 @@ Toolbox 是一个 Windows 桌面工具箱，可用全局快捷键或托盘菜单
 
 ## 使用截图
 
-### JSON 格式化与查看
+以下是实际运行的 Toolbox 各功能页面，按侧栏顺序排列。剪贴板截图中的个人内容已遮挡。
 
-![Toolbox 开发工具：JSON 输入、格式化结果与树形查看](docs/screenshots/json-tools.png)
+### 看板
 
-从左侧打开「开发工具 → JSON」，输入内容后点「格式化」。右侧可以切换树形或文本结果，也能压缩、排序键和复制结果；同一页还提供时间戳、计算器、二维码等工具。
+![Toolbox 看板：项目、标签、任务状态与卡片](docs/screenshots/board.png)
 
-### 图片编辑入口
+用项目和标签整理事项，通过看板或列表查看任务状态，并设置优先级、截止日期和子任务。
 
-![Toolbox 图片编辑：导入图片、编辑、拼图和合并文档入口](docs/screenshots/image-editor.png)
+### 笔记待办
 
-打开「图片编辑」导入图片，或从截图、剪贴板历史将图片送入编辑器。可继续裁剪、调色和标注，也可通过拼图与合并功能整理多张图片。
+![Toolbox 笔记待办：待办列表、提醒与笔记入口](docs/screenshots/notes-todos.png)
 
-### 在桌面查看 Flow 流水线
+记录待办、设置提醒和重复规则，也可切换到笔记编辑富文本内容。
 
-![Toolbox Flow 页面：流水线状态、运行记录与日志入口](docs/screenshots/flow.png)
+### 快捷启动
 
-在「Flow 流水线」连接自己的服务后，可直接查看和运行流水线、展开运行记录及日志。截图来自实际运行的 Toolbox；连接配置见 [Flow 使用说明](docs/flow.md)。
+![Toolbox 快捷启动：程序分类、搜索与启动入口](docs/screenshots/launcher.png)
+
+按分类查看常用程序，输入名称或拼音首字母快速搜索，也可用 `Ctrl+Alt+Space` 调出启动面板。
+
+### 断开物理屏
+
+![Toolbox 断开物理屏：虚拟显示器、显示器状态与恢复设置](docs/screenshots/virtual-screen.png)
+
+查看显示器状态和虚拟显示器设置，在兼容驱动下将远程桌面移到虚拟屏，并恢复物理显示器。
+
+### 截图翻译
+
+![Toolbox 截图翻译：截图、OCR、翻译与相关选项](docs/screenshots/screenshot-translation.png)
+
+进行区域截图、标注、贴图、OCR 和截图翻译，也可配置长截图及翻译选项。
+
+### 屏幕录制
+
+![Toolbox 屏幕录制：录制范围、系统声音与麦克风选项](docs/screenshots/screen-recording.png)
+
+选择录制范围和音频来源，录制选区或整屏，并管理录屏保存设置。
+
+### 剪贴板
+
+![Toolbox 剪贴板：内容分类、搜索、置顶与历史设置，个人内容已遮挡](docs/screenshots/clipboard.png)
+
+搜索复制过的文字、图片和文件，通过分类筛选、置顶和快捷面板重新复制或粘贴。
+
+### 图片编辑
+
+![Toolbox 图片编辑：编辑图片、创造拼图与合并文档入口](docs/screenshots/image-editor.png)
+
+导入图片进行裁剪、调色和标注，也可制作拼图，或将多张图片合并为 PDF、PPTX 和长图。
+
+### Flow 流水线
+
+![Toolbox Flow 流水线：流水线状态、近期运行与日志入口](docs/screenshots/flow.png)
+
+连接自己的 Flow 服务后，在桌面查看和运行流水线，展开运行记录、日志和产物链接。连接步骤见 [Flow 使用说明](docs/flow.md)。
+
+### 开发工具
+
+![Toolbox 开发工具：JSON、时间戳、计算器、二维码与其他工具入口](docs/screenshots/developer-tools.png)
+
+提供 JSON 格式化、时间戳转换、计算器、二维码、UUID、HTML 预览以及金价查询等工具。
+
+### 服务监控
+
+![Toolbox 服务监控：网站、端口、主机状态与异常记录](docs/screenshots/service-monitor.png)
+
+定时检查网站、端口和主机，查看服务状态、掉线记录及 Tailscale 设备信息。
+
+### 系统监控
+
+![Toolbox 系统监控：CPU、内存、磁盘、进程与资源使用情况](docs/screenshots/system-monitor.png)
+
+查看 CPU、内存、磁盘、进程和端口占用，并通过监控悬浮窗跟踪资源使用情况。
+
+### 设置
+
+![Toolbox 设置：主题、外观、快捷键与应用选项](docs/screenshots/settings.png)
+
+调整主题、外观、快捷键和应用行为，也可配置 AI 接口、桌宠以及更新选项。
 
 ## 下载
 
