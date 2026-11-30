@@ -2,6 +2,26 @@
 
 Toolbox 是一个 Windows 桌面工具箱，可用全局快捷键或托盘菜单打开截图录屏、剪贴板历史、快捷启动、笔记待办和系统监控等工具。截图和剪贴板里的图片可直接送去编辑。
 
+## 使用截图
+
+### JSON 格式化与查看
+
+![Toolbox 开发工具：JSON 输入、格式化结果与树形查看](docs/screenshots/json-tools.png)
+
+从左侧打开「开发工具 → JSON」，输入内容后点「格式化」。右侧可以切换树形或文本结果，也能压缩、排序键和复制结果；同一页还提供时间戳、计算器、二维码等工具。
+
+### 图片编辑入口
+
+![Toolbox 图片编辑：导入图片、编辑、拼图和合并文档入口](docs/screenshots/image-editor.png)
+
+打开「图片编辑」导入图片，或从截图、剪贴板历史将图片送入编辑器。可继续裁剪、调色和标注，也可通过拼图与合并功能整理多张图片。
+
+### 在桌面查看 Flow 流水线
+
+![Toolbox Flow 页面：流水线状态、运行记录与日志入口](docs/screenshots/flow.png)
+
+在「Flow 流水线」连接自己的服务后，可直接查看和运行流水线、展开运行记录及日志。截图来自实际运行的 Toolbox；连接配置见 [Flow 使用说明](docs/flow.md)。
+
 ## 下载
 
 在 [Windows 下载页](https://cloudreve.haowu.fun/s/qLux) 获取 x64 安装包 `toolbox-setup-*-amd64.exe`，或下载 `Toolbox-*-portable.zip`，解压后运行 `Toolbox.exe`。应用需要 WebView2 Runtime，可在「设置 → 关于」检查更新。
