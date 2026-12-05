@@ -751,12 +751,17 @@ button:disabled {
   cursor: pointer;
 }
 
-/* 侧栏：工具列表在上，设置固定在底部 */
+/* 侧栏：设置紧跟在工具列表下面，中间一条分隔线；工具多到放不下时列表自己滚动，设置始终可见 */
 .nav-tools {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  flex: 1;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  padding-bottom: 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--line);
 }
 
 /* 设置 */
