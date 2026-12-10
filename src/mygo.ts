@@ -705,6 +705,20 @@ export interface ProcessSample {
   pids: number[];
 }
 
+/** RadarAlert is the day's topics not yet seen to; none when Date is empty. */
+export interface RadarAlert {
+  date?: string;
+  topics: RadarTopic[];
+}
+
+/** RadarTopic is one of the day's topics as the bubble lists it. */
+export interface RadarTopic {
+  id: number;
+  title: string;
+  score: number;
+  form: string;
+}
+
 /** RecordFile is a saved recording, for the tool's list. */
 export interface RecordFile {
   path: string;
@@ -1988,6 +2002,28 @@ export const Flow = {
 } as const;
 
 /**
+ * Radar pops the day's topics, which the radar picks each morning, up in
+ * the reminder bubble until the user opens or dismisses them.
+ */
+export const Radar = {
+  /** Ack stops the day's topics popping up. */
+  ack(): Promise<void> {
+    return call("Radar.Ack");
+  },
+  /** Alert returns the day's topics not yet seen to. */
+  alert(): Promise<RadarAlert> {
+    return call("Radar.Alert");
+  },
+  /**
+   * Open shows the day's topics on Publisher's 选题 page, where the radar
+   * runs (since 2026-12-10; it had a web page before), and counts them seen.
+   */
+  open(): Promise<void> {
+    return call("Radar.Open");
+  },
+} as const;
+
+/**
  * Dev is the developer's small tools that need Go: QR codes, saving or
  * copying a picture, and serving the pages the HTML tab runs. The rest, as
  * JSON, timestamps and the calculator, is the page's own.
@@ -2266,6 +2302,8 @@ export const events = {
   todoAlertsChanged: event<Todo[]>("todoAlertsChanged"),
   /** PetChatOpened tells the chat's page it came up, to take the keys. */
   petChatOpened: event<number>("petChatOpened"),
+  /** RadarChanged is sent when the day's topics come in or are seen to. */
+  radarChanged: event<RadarAlert>("radarChanged"),
   /**
    * RecordChanged tells the recording's panel, and the tool's page, what
    * the recording is doing.

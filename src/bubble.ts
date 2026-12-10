@@ -1,7 +1,7 @@
 // The reminder bubble's page: the ringing todos beside the floating ball,
-// to do, put off or dismiss, the services that went down and the Flow
-// runs that failed.
-import { Flow, Notes, Reminder, Services, events, type FlowAlert, type ServiceView, type Todo } from "./mygo";
+// to do, put off or dismiss, the services that went down, the Flow runs
+// that failed and the 创作雷达's topics of the day.
+import { Flow, Notes, Radar, Reminder, Services, events, type FlowAlert, type RadarTopic, type ServiceView, type Todo } from "./mygo";
 import { REPEATS, dueInfo } from "./due";
 import { settings } from "./settings";
 import { chime, esc } from "./ui";
@@ -16,10 +16,11 @@ export function showBubble(app: HTMLElement) {
   let alerts: Todo[] = [];
   let down: ServiceView[] = [];
   let failed: FlowAlert[] = [];
+  let picks: RadarTopic[] = [];
   const render = () => {
-    if (!alerts.length && !down.length && !failed.length) return;
+    if (!alerts.length && !down.length && !failed.length && !picks.length) return;
     // The first section has the ✕.
-    const first = alerts.length ? "todo" : down.length ? "svc" : "flow";
+    const first = alerts.length ? "todo" : down.length ? "svc" : failed.length ? "flow" : "radar";
     app.innerHTML = `
       <div class="b-card">
         ${
@@ -99,6 +100,29 @@ export function showBubble(app: HTMLElement) {
         ${failed.length > shown ? `<button class="b-flow">还有 ${failed.length - shown} 次，打开 Flow 流水线</button>` : ""}`
             : ""
         }
+        ${
+          picks.length
+            ? `<div class="b-head${first !== "radar" ? " b-second" : ""}">
+          <span class="b-bell">📡</span><b>今日选题</b><span class="b-count">${picks.length}</span>
+          <span class="l-spacer"></span>
+          ${first === "radar" ? `<button class="b-x" title="收起：悬浮球上留着红点">✕</button>` : ""}
+        </div>
+        ${picks
+          .slice(0, shown)
+          .map(
+            (t) => `
+              <div class="b-item">
+                <div class="b-text">${esc(t.title)}</div>
+                <div class="b-meta">${t.score} 分 · 建议做${esc(t.form)}</div>
+              </div>`,
+          )
+          .join("")}
+        <div class="b-actions">
+          <button class="b-radar">${picks.length > shown ? `看全部 ${picks.length} 条` : "打开创作雷达"}</button>
+          <button class="b-radar-ok">知道了</button>
+        </div>`
+            : ""
+        }
       </div>`;
     app.querySelector(".b-x")?.addEventListener("click", () => void Reminder.collapse());
     app.querySelector(".b-open")?.addEventListener("click", () => void Reminder.open());
@@ -125,6 +149,11 @@ export function showBubble(app: HTMLElement) {
       item.querySelector(".b-rerun")!.addEventListener("click", () => void Flow.retry(id));
       item.querySelector(".b-ack")!.addEventListener("click", () => void Flow.ack(id));
     });
+    app.querySelector(".b-radar")?.addEventListener("click", () => {
+      void Reminder.collapse();
+      void Radar.open();
+    });
+    app.querySelector(".b-radar-ok")?.addEventListener("click", () => void Radar.ack());
     app.querySelectorAll<HTMLElement>(".b-item[data-svc]").forEach((item) => {
       const id = item.dataset.svc!;
       item.querySelector(".b-retry")!.addEventListener("click", () => void Services.check(id));
@@ -135,7 +164,7 @@ export function showBubble(app: HTMLElement) {
     void Reminder.resize(Math.ceil(card.getBoundingClientRect().height) + 16);
     // A chime for a todo that just started ringing, a service that just
     // went down or a run that just failed, unless turned off.
-    const ids = [...alerts.map((t) => t.id), ...down.map((v) => "svc:" + v.id), ...failed.map((a) => "run:" + a.runId)];
+    const ids = [...alerts.map((t) => t.id), ...down.map((v) => "svc:" + v.id), ...failed.map((a) => "run:" + a.runId), ...picks.map((t) => "radar:" + t.id)];
     if (settings.reminder.sound && ids.some((id) => !seen.has(id))) chime();
     seen = new Set(ids);
   };
@@ -149,6 +178,14 @@ export function showBubble(app: HTMLElement) {
   });
   events.flowChanged.on((s) => {
     failed = s.alerts ?? [];
+    render();
+  });
+  events.radarChanged.on((a) => {
+    picks = a.topics ?? [];
+    render();
+  });
+  void Radar.alert().then((a) => {
+    picks = a.topics ?? [];
     render();
   });
   void Flow.alerts().then((a) => {

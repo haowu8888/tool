@@ -47,6 +47,7 @@ func main() {
 	reminder.chat = petChat
 	services := &Services{}
 	flow := &Flow{}
+	radar := &Radar{}
 	dev := &Dev{shot: shot}
 	board := &Board{}
 	updates := &Updates{settings: settings}
@@ -66,6 +67,7 @@ func main() {
 	mygo.Bind(petChat)
 	mygo.Bind(services)
 	mygo.Bind(flow)
+	mygo.Bind(radar)
 	mygo.Bind(dev)
 	mygo.Bind(board)
 	mygo.Bind(updates)
@@ -255,6 +257,9 @@ func main() {
 		flow.onAlerts = reminder.flow
 		flow.open = func() { showTool("flow") }
 		go flow.watch()
+		// The 创作雷达's topics of the day pop up there each morning.
+		radar.onAlert = reminder.radar
+		go radar.watch()
 		go updates.watch()
 		// A QR code cut out of the screen shows in the dev tools.
 		dev.open = func() { showTool("dev") }
