@@ -17,9 +17,9 @@ import (
 // RadarChanged is sent when the day's topics come in or are seen to.
 var RadarChanged = mygo.NewEvent[RadarAlert]("radarChanged")
 
-// RadarConfig is the 创作雷达 site (https://radar.haowu.fun) the day's
-// topics come from, kept in radar.json as it holds the token, which is
-// the site's RADAR_PUSH_TOKEN. Acked is the date whose topics were seen
+// RadarConfig is where the day's topics come from: the radar inside
+// Publisher, at http://127.0.0.1:14180 (it was the radar.haowu.fun site
+// before 2026-12-10), kept in radar.json as it holds the API's token. Acked is the date whose topics were seen
 // to, so they pop up once a day.
 type RadarConfig struct {
 	URL   string `json:"url"`
@@ -60,7 +60,7 @@ func (r *Radar) load() {
 		return
 	}
 	r.loaded = true
-	r.cfg = RadarConfig{URL: "https://radar.haowu.fun"}
+	r.cfg = RadarConfig{URL: "http://127.0.0.1:14180"}
 	if err := readJSON("radar.json", &r.cfg); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Println("radar:", err)
 	}
