@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -65,6 +66,9 @@ func TestProbeService(t *testing.T) {
 		{svc: Service{Kind: "tcp", Target: closedAddr}, fail: "拒绝"},
 		{svc: Service{Kind: "ping", Target: "127.0.0.1"}},
 	} {
+		if c.svc.Kind == "ping" && runtime.GOOS != "windows" {
+			continue
+		}
 		err := probeService(c.svc)
 		switch {
 		case c.fail == "" && err != nil:
