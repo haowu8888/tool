@@ -20,8 +20,8 @@
 | `services*.go` + `src/services.ts` | 服务监控、Tailscale | [docs/services.md](docs/services.md) |
 | `flow.go` + `src/flow.ts` | Flow 流水线 | [docs/flow.md](docs/flow.md) |
 | `radar.go` | 创作雷达每天的选题弹进提醒气泡 | [docs/radar.md](docs/radar.md) |
-| `devtools.go` + `devgold.go` + `src/devtools.ts` + `src/calc.ts` | 开发工具（含金价） | [docs/devtools.md](docs/devtools.md) |
-| `monitor*.go` + `ports*.go` + `overlay.go` + `src/monitor.ts`/`overlay.ts` | 系统监控、端口占用、监控悬浮窗 | [docs/monitor.md](docs/monitor.md) |
+| `devtools.go` + `devcrypto.go` + `devgold.go` + `src/devtools.ts` + `src/calc.ts` | 开发工具（含加解密、金价） | [docs/devtools.md](docs/devtools.md) |
+| `monitor*.go` + `ports*.go` + `overlay.go` + `src/monitor.ts`/`monutil.ts`/`overlay.ts` | 系统监控、端口占用、监控悬浮窗 | [docs/monitor.md](docs/monitor.md) |
 | `widget*.go` + `petchat.go` + `src/widget.ts`/`pets.ts`/`petchat.ts` | 悬浮球（桌宠）和聊天小窗 | [docs/widget.md](docs/widget.md) |
 
 各处都要遵守的：

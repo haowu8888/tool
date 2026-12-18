@@ -27,9 +27,15 @@ func (o *Overlay) Open() {
 	o.open()
 }
 
+func (o *Overlay) window() *mygo.Window {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.win
+}
+
 // ResetPosition puts the window back in its first place.
 func (o *Overlay) ResetPosition() error {
-	return o.settings.change(func(s *AppSettings) { s.Monitor.Overlay.Placed = false })
+	return o.settings.change(func(s *AppSettings) { s.Monitor.Overlay.Placed, s.Monitor.Overlay.Place = false, nil })
 }
 
 // Resize fits the window to its page's content.
@@ -87,7 +93,7 @@ func (o *Overlay) Drag() {
 		x = min(max(x, wa.X), wa.X+wa.Width-b.Width)
 		y = min(max(y, wa.Y), wa.Y+wa.Height-b.Height)
 		win.SetPosition(x, y)
-		o.settings.placeOverlay(x, y)
+		o.settings.placeOverlay(x, y, b.Width, b.Height)
 	}()
 }
 
@@ -150,7 +156,15 @@ func (o *Overlay) apply(s OverlaySettings) {
 		w, h = 420, 34
 	}
 	x, y := s.X, s.Y
-	if !s.Placed || !onDisplay(x+w/2, y+h/2) {
+	placeOK := false
+	if s.Placed {
+		if s.Place != nil {
+			x, y, placeOK = s.Place.resolve(w, h)
+		} else if onDisplay(x+w/2, y+h/2) {
+			placeOK = true
+		}
+	}
+	if !placeOK {
 		x, y = overlayCorner(w)
 	}
 	if o.win == nil {
@@ -175,6 +189,7 @@ func (o *Overlay) apply(s OverlaySettings) {
 			DisableMaximize: true,
 			DisableShadow:   true,
 		})
+		markToolWindow("系统监控悬浮窗")
 		o.win.SetVisibleOnAllWorkspaces(true)
 		win := o.win
 		// Alt+F4 closes it for good; the next apply makes another.

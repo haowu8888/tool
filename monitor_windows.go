@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	pdh                          = syscall.NewLazyDLL("pdh.dll")
+	pdh                          = systemDLL("pdh.dll")
 	pdhOpenQuery                 = pdh.NewProc("PdhOpenQueryW")
 	pdhAddEnglishCounter         = pdh.NewProc("PdhAddEnglishCounterW")
 	pdhCollectQueryData          = pdh.NewProc("PdhCollectQueryData")
@@ -26,7 +26,7 @@ var (
 	getTickCount64               = kernel32.NewProc("GetTickCount64")
 	getSystemPowerStatus         = kernel32.NewProc("GetSystemPowerStatus")
 	k32GetProcessMemoryInfo      = kernel32.NewProc("K32GetProcessMemoryInfo")
-	setupapi                     = syscall.NewLazyDLL("setupapi.dll")
+	setupapi                     = systemDLL("setupapi.dll")
 	setupDiGetClassDevs          = setupapi.NewProc("SetupDiGetClassDevsW")
 	setupDiEnumDeviceInterfaces  = setupapi.NewProc("SetupDiEnumDeviceInterfaces")
 	setupDiGetDeviceInterfaceDtl = setupapi.NewProc("SetupDiGetDeviceInterfaceDetailW")

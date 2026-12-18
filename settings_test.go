@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo"
 )
 
 // dataDir makes the app's data folder an empty one for the test and
@@ -127,5 +129,33 @@ func TestNormalizePetImages(t *testing.T) {
 	normalizePetImages(&w)
 	if w.Pet != "ball" || w.Images == nil {
 		t.Fatalf("custom without pictures is the ball: %+v", w)
+	}
+}
+
+func TestFloatingPlaceAdaptsAcrossDisplays(t *testing.T) {
+	// Virtual display: 1920x1080 @ 100% (work height 1032), widget stuck to right edge.
+	virt := mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1032}
+	// Physical display: 2520x1680 @ 150% -> 1680x1120 DIPs (work height 1072).
+	phys := mygo.Rectangle{X: 0, Y: 0, Width: 1680, Height: 1072}
+
+	p := makeFloatingPlaceOn(virt, 1920-86, 658, 86, 86, 1)
+	x, y, ok := p.resolveOn(phys, 52, 52)
+	if !ok || x != 1680-52 {
+		t.Fatalf("right-edge widget on physical display: got (%d, %d) ok=%v, want x=%d", x, y, ok, 1680-52)
+	}
+	if y < 670 || y > 710 {
+		t.Fatalf("proportional y on physical display: got %d, want ~690", y)
+	}
+	// Switching back to the virtual display restores the exact original coordinates.
+	bx, by, ok := p.resolveOn(virt, 86, 86)
+	if !ok || bx != 1920-86 || by != 658 {
+		t.Fatalf("back on virtual display: got (%d, %d) ok=%v, want (%d, 658)", bx, by, ok, 1920-86)
+	}
+
+	// Non-edge overlay scales proportionally in both axes.
+	op := makeFloatingPlaceOn(phys, 840-210, 16, 420, 34, 0)
+	ox, oy, ok := op.resolveOn(virt, 420, 34)
+	if !ok || ox < 940-210 || ox > 980-210 || oy < 10 || oy > 22 {
+		t.Fatalf("centered overlay on virtual display: got (%d, %d) ok=%v", ox, oy, ok)
 	}
 }

@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	gdi32                  = syscall.NewLazyDLL("gdi32.dll")
+	gdi32                  = systemDLL("gdi32.dll")
 	getDC                  = user32.NewProc("GetDC")
 	releaseDC              = user32.NewProc("ReleaseDC")
 	getMonitorInfo         = user32.NewProc("GetMonitorInfoW")
@@ -24,7 +24,7 @@ var (
 	bitBlt                 = gdi32.NewProc("BitBlt")
 	deleteObject           = gdi32.NewProc("DeleteObject")
 	deleteDC               = gdi32.NewProc("DeleteDC")
-	combase                = syscall.NewLazyDLL("combase.dll")
+	combase                = systemDLL("combase.dll")
 	roInitialize           = combase.NewProc("RoInitialize")
 	roGetActivationFactory = combase.NewProc("RoGetActivationFactory")
 	windowsCreateString    = combase.NewProc("WindowsCreateString")

@@ -1,6 +1,6 @@
 // The developer's small tools: JSON (as a folding tree), timestamps, a
 // calculator, QR codes (made, or read from a picture or the screen), UUIDs
-// and passwords, running HTML, and the price of gold.
+// and passwords, encryption and decryption, running HTML, and the price of gold.
 import { onFileDrop } from "mygo-runtime";
 import { icons } from "./icons";
 import { calc, calcFunctions, show as showNum, tidy } from "./calc";
@@ -8,13 +8,14 @@ import { Dev, Notes, events, type DevQRResult, type GoldChart, type GoldQuotes }
 import { ago } from "./services";
 import { errorText, esc, onLeave, showError, toast } from "./ui";
 
-type Tab = "json" | "time" | "calc" | "qr" | "gen" | "html" | "gold";
+type Tab = "json" | "time" | "calc" | "qr" | "gen" | "crypto" | "html" | "gold";
 const tabs: [Tab, string][] = [
   ["json", "JSON"],
   ["time", "时间戳"],
   ["calc", "计算器"],
   ["qr", "二维码"],
   ["gen", "UUID / 密码"],
+  ["crypto", "加密解密"],
   ["html", "HTML 运行"],
   ["gold", "金价"],
 ];
@@ -56,7 +57,7 @@ export const devTool = {
       p.querySelectorAll<HTMLElement>(".dv-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
       for (const fn of leaveTab.splice(0)) fn();
       const off = (fn: () => void) => leaveTab.push(fn);
-      ({ json: renderJSON, time: renderTime, calc: renderCalc, qr: renderQR, gen: renderGen, html: renderHTML, gold: renderGold })[t](body, off);
+      ({ json: renderJSON, time: renderTime, calc: renderCalc, qr: renderQR, gen: renderGen, crypto: renderCrypto, html: renderHTML, gold: renderGold })[t](body, off);
     };
     p.querySelectorAll<HTMLElement>(".dv-tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab as Tab)));
     onLeave(() => {
@@ -795,6 +796,445 @@ function renderGen(box: HTMLElement) {
   n.addEventListener("input", () => (kept.uuidN = n.value));
   uuid();
   pw();
+}
+
+// ---- Encryption & decryption ----
+
+type CryptoKind = "pass" | "aes" | "3des" | "sm4" | "rsa";
+const cryptoKinds: [CryptoKind, string][] = [
+  ["pass", "口令加密"],
+  ["aes", "AES"],
+  ["3des", "DES / 3DES"],
+  ["sm4", "SM4（国密）"],
+  ["rsa", "RSA"],
+];
+const cryptoKindKey = "dev-crypto-kind";
+const cryptoEncoder = new TextEncoder();
+
+function randChars(len: number, chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789") {
+  const out: string[] = [];
+  const limit = 256 - (256 % chars.length);
+  while (out.length < len) {
+    for (const b of crypto.getRandomValues(new Uint8Array(len * 2))) if (b < limit && out.length < len) out.push(chars[b % chars.length]!);
+  }
+  return out.join("");
+}
+
+function randEncoded(bytes: number, fmt: string) {
+  if (fmt === "utf8") return randChars(bytes);
+  const buf = crypto.getRandomValues(new Uint8Array(bytes));
+  if (fmt === "hex") return [...buf].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return btoa(String.fromCharCode(...buf));
+}
+
+// byteLen counts the decoded byte length of a key or IV, or -1 if malformed.
+function byteLen(s: string, fmt: string): number {
+  if (fmt === "utf8") return cryptoEncoder.encode(s).length;
+  if (fmt === "hex") {
+    const clean = s.trim().replace(/[\s:]/g, "").replace(/^0x/i, "");
+    if (!/^[0-9a-f]*$/i.test(clean) || clean.length % 2 !== 0) return -1;
+    return clean.length / 2;
+  }
+  const clean = s.trim().replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  if (clean.length % 4 === 1) return -1;
+  try {
+    return atob(clean + "=".repeat((4 - (clean.length % 4)) % 4)).length;
+  } catch {
+    return -1;
+  }
+}
+
+function renderCrypto(box: HTMLElement) {
+  let kind = loadPref<CryptoKind>(cryptoKindKey, cryptoKinds.map(([id]) => id), "pass");
+  box.innerHTML = `
+    <div class="s-seg dv-c-kinds">${cryptoKinds.map(([id, name]) => `<button data-ckind="${id}">${name}</button>`).join("")}</div>
+    <div class="dv-c-pane"></div>`;
+  const pane = box.querySelector<HTMLElement>(".dv-c-pane")!;
+
+  const showKind = (k: CryptoKind) => {
+    kind = k;
+    savePref(cryptoKindKey, k);
+    box.querySelectorAll<HTMLElement>(".dv-c-kinds button").forEach((b) => b.classList.toggle("on", b.dataset.ckind === k));
+    if (k === "pass") renderPassCrypto(pane);
+    else if (k === "rsa") renderRSACrypto(pane);
+    else renderSymCrypto(pane, k);
+  };
+  box.querySelector(".dv-c-kinds")!.addEventListener("click", (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLElement>("[data-ckind]")?.dataset.ckind as CryptoKind | undefined;
+    if (k) showKind(k);
+  });
+  showKind(kind);
+}
+
+function bindVal<T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(root: HTMLElement, sel: string, key: string, def = ""): T {
+  const el = root.querySelector<T>(sel)!;
+  el.value = kept[key] ?? def;
+  kept[key] = el.value;
+  el.addEventListener(el instanceof HTMLSelectElement ? "change" : "input", () => (kept[key] = el.value));
+  return el;
+}
+
+function renderPassCrypto(pane: HTMLElement) {
+  pane.innerHTML = `
+    <div class="dv-c-row">
+      <span class="dv-c-lbl">口令</span>
+      <input type="password" class="l-search dv-c-in dv-c-pass" spellcheck="false" autocomplete="off" placeholder="输入加密或解密口令（任意长度）" />
+      <button data-do="toggle-pass">显示</button>
+      <button data-do="gen-pass">随机</button>
+      <label class="dv-opt">密文<select class="dv-c-fmt"><option value="base64">Base64</option><option value="hex">Hex</option><option value="HEX">HEX（大写）</option></select></label>
+    </div>
+    <div class="dv-two">
+      <div class="dv-col"><div class="dv-bar"><b>输入</b><span class="l-spacer"></span><button data-do="paste">粘贴</button><button data-do="clear">清空</button></div><textarea class="dv-text dv-c-area dv-in" spellcheck="false" placeholder="要加密的明文，或要解密的密文（Ctrl+Enter 执行）"></textarea></div>
+      <div class="dv-col"><div class="dv-bar"><b>结果</b><span class="dv-msg"></span><span class="l-spacer"></span><button data-do="copy">复制</button><button data-do="use">用作输入</button></div><textarea class="dv-text dv-c-area dv-out" spellcheck="false" readonly></textarea></div>
+    </div>
+    <div class="dv-acts">
+      <button class="primary" data-do="enc">加密</button>
+      <button class="primary" data-do="dec">解密</button>
+      <span class="muted dv-tip">AES-256-GCM + PBKDF2-SHA256（10 万次迭代，随机 16 字节盐 + 12 字节 Nonce 随密文打包），每次加密结果不同且防篡改</span>
+    </div>`;
+  const pass = bindVal<HTMLInputElement>(pane, ".dv-c-pass", "c_pass_key");
+  const fmt = bindVal<HTMLSelectElement>(pane, ".dv-c-fmt", "c_pass_fmt", "base64");
+  const input = bindVal<HTMLTextAreaElement>(pane, ".dv-in", "c_pass_in");
+  const out = bindVal<HTMLTextAreaElement>(pane, ".dv-out", "c_pass_out");
+  const msg = pane.querySelector<HTMLElement>(".dv-msg")!;
+  const toggleBtn = pane.querySelector<HTMLButtonElement>('[data-do="toggle-pass"]')!;
+  if (kept.c_pass_vis === "1") {
+    pass.type = "text";
+    toggleBtn.textContent = "隐藏";
+  }
+  let lastOp: "enc" | "dec" = "enc";
+
+  const run = async (op: "enc" | "dec") => {
+    lastOp = op;
+    try {
+      const fn = op === "enc" ? Dev.encrypt : Dev.decrypt;
+      const r = await fn({
+        algo: "pass",
+        mode: "gcm",
+        padding: "",
+        format: fmt.value,
+        key: pass.value,
+        keyFmt: "utf8",
+        iv: "",
+        ivFmt: "utf8",
+        text: input.value,
+      });
+      out.value = kept.c_pass_out = r;
+      msg.className = "dv-msg dv-ok";
+      msg.textContent = `✓ 已${op === "enc" ? "加密" : "解密"}（${r.length.toLocaleString()} 字符）`;
+      msg.title = "";
+    } catch (e) {
+      out.value = kept.c_pass_out = "";
+      msg.className = "dv-msg dv-bad";
+      msg.textContent = errorText(e);
+      msg.title = errorText(e);
+    }
+  };
+
+  pane.onclick = (e) => {
+    const what = (e.target as HTMLElement).closest<HTMLElement>("[data-do]")?.dataset.do;
+    if (!what) return;
+    if (what === "enc" || what === "dec") void run(what);
+    else if (what === "toggle-pass") {
+      const show = pass.type === "password";
+      pass.type = show ? "text" : "password";
+      kept.c_pass_vis = show ? "1" : "";
+      toggleBtn.textContent = show ? "隐藏" : "显示";
+    } else if (what === "gen-pass") {
+      pass.value = kept.c_pass_key = randChars(20, "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*-_=+?");
+      pass.type = "text";
+      kept.c_pass_vis = "1";
+      toggleBtn.textContent = "隐藏";
+    } else if (what === "paste") void navigator.clipboard.readText().then((s) => (input.value = kept.c_pass_in = s), showError);
+    else if (what === "clear") input.value = kept.c_pass_in = out.value = kept.c_pass_out = msg.textContent = "";
+    else if (what === "copy") out.value && copy(out.value);
+    else if (what === "use" && out.value) {
+      input.value = kept.c_pass_in = out.value;
+      out.value = kept.c_pass_out = msg.textContent = "";
+    }
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      void run(lastOp);
+    }
+  });
+}
+
+function renderSymCrypto(pane: HTMLElement, kind: "aes" | "3des" | "sm4") {
+  const hasGCM = kind === "aes" || kind === "sm4";
+  const modes = hasGCM
+    ? `<option value="cbc">CBC</option><option value="gcm">GCM</option><option value="ctr">CTR</option><option value="ecb">ECB</option>`
+    : `<option value="cbc">CBC</option><option value="ctr">CTR</option><option value="ecb">ECB</option>`;
+  pane.innerHTML = `
+    <div class="dv-c-opts">
+      ${kind === "3des" ? `<label class="dv-opt">算法<select class="dv-c-sub"><option value="3des">3DES</option><option value="des">DES</option></select></label>` : ""}
+      <label class="dv-opt">模式<select class="dv-c-mode">${modes}</select></label>
+      <label class="dv-opt dv-c-pad-wrap">填充<select class="dv-c-pad"><option value="pkcs7">PKCS7（兼容 PKCS5）</option><option value="zero">ZeroPadding</option><option value="none">无填充</option></select></label>
+      <label class="dv-opt">密文<select class="dv-c-fmt"><option value="base64">Base64</option><option value="hex">Hex</option><option value="HEX">HEX（大写）</option></select></label>
+      ${kind === "aes" ? `<label class="dv-opt">随机长度<select class="dv-c-kbits"><option value="16">128 位 (16B)</option><option value="24">192 位 (24B)</option><option value="32">256 位 (32B)</option></select></label>` : ""}
+    </div>
+    <div class="dv-c-row">
+      <span class="dv-c-lbl">密钥</span>
+      <input class="l-search dv-c-in dv-c-key" spellcheck="false" autocomplete="off" placeholder="填写密钥" />
+      <label class="dv-opt"><select class="dv-c-keyfmt"><option value="utf8">UTF-8</option><option value="hex">Hex</option><option value="base64">Base64</option></select></label>
+      <span class="dv-c-len dv-c-keylen muted"></span>
+      <button data-do="gen-key">随机</button>
+    </div>
+    <div class="dv-c-row dv-c-iv-row">
+      <span class="dv-c-lbl dv-c-iv-lbl">IV</span>
+      <input class="l-search dv-c-in dv-c-iv" spellcheck="false" autocomplete="off" placeholder="填写 IV / Nonce" />
+      <label class="dv-opt"><select class="dv-c-ivfmt"><option value="utf8">UTF-8</option><option value="hex">Hex</option><option value="base64">Base64</option></select></label>
+      <span class="dv-c-len dv-c-ivlen muted"></span>
+      <button data-do="gen-iv">随机</button>
+    </div>
+    <div class="dv-two">
+      <div class="dv-col"><div class="dv-bar"><b>输入</b><span class="l-spacer"></span><button data-do="paste">粘贴</button><button data-do="clear">清空</button></div><textarea class="dv-text dv-c-area dv-in" spellcheck="false" placeholder="要加密的明文，或要解密的密文（Ctrl+Enter 执行）"></textarea></div>
+      <div class="dv-col"><div class="dv-bar"><b>结果</b><span class="dv-msg"></span><span class="l-spacer"></span><button data-do="copy">复制</button><button data-do="use">用作输入</button></div><textarea class="dv-text dv-c-area dv-out" spellcheck="false" readonly></textarea></div>
+    </div>
+    <div class="dv-acts">
+      <button class="primary" data-do="enc">加密</button>
+      <button class="primary" data-do="dec">解密</button>
+      <span class="muted dv-tip dv-c-tip"></span>
+    </div>`;
+
+  const pfx = `c_${kind}_`;
+  const sub = kind === "3des" ? bindVal<HTMLSelectElement>(pane, ".dv-c-sub", pfx + "sub", "3des") : null;
+  const mode = bindVal<HTMLSelectElement>(pane, ".dv-c-mode", pfx + "mode", "cbc");
+  const padEl = bindVal<HTMLSelectElement>(pane, ".dv-c-pad", pfx + "pad", "pkcs7");
+  const fmt = bindVal<HTMLSelectElement>(pane, ".dv-c-fmt", pfx + "fmt", "base64");
+  const kbits = kind === "aes" ? bindVal<HTMLSelectElement>(pane, ".dv-c-kbits", pfx + "kbits", "32") : null;
+  const key = bindVal<HTMLInputElement>(pane, ".dv-c-key", pfx + "key");
+  const keyFmt = bindVal<HTMLSelectElement>(pane, ".dv-c-keyfmt", pfx + "keyfmt", "utf8");
+  const iv = bindVal<HTMLInputElement>(pane, ".dv-c-iv", pfx + "iv");
+  const ivFmt = bindVal<HTMLSelectElement>(pane, ".dv-c-ivfmt", pfx + "ivfmt", "utf8");
+  const input = bindVal<HTMLTextAreaElement>(pane, ".dv-in", pfx + "in");
+  const out = bindVal<HTMLTextAreaElement>(pane, ".dv-out", pfx + "out");
+  const msg = pane.querySelector<HTMLElement>(".dv-msg")!;
+  const padWrap = pane.querySelector<HTMLElement>(".dv-c-pad-wrap")!;
+  const ivRow = pane.querySelector<HTMLElement>(".dv-c-iv-row")!;
+  const ivLbl = pane.querySelector<HTMLElement>(".dv-c-iv-lbl")!;
+  const keyLenEl = pane.querySelector<HTMLElement>(".dv-c-keylen")!;
+  const ivLenEl = pane.querySelector<HTMLElement>(".dv-c-ivlen")!;
+  const tipEl = pane.querySelector<HTMLElement>(".dv-c-tip")!;
+
+  const algo = () => (sub ? sub.value : kind);
+  const blockSize = () => (kind === "3des" ? 8 : 16);
+  const validKeySizes = () => {
+    const a = algo();
+    if (a === "aes") return [16, 24, 32];
+    if (a === "sm4") return [16];
+    if (a === "des") return [8];
+    return [16, 24];
+  };
+
+  const setBadge = (el: HTMLElement, val: string, encFmt: string, okSizes: number[] | "gcm", needText: string) => {
+    const mark = (state: "muted" | "ok" | "bad", txt: string) => {
+      el.classList.toggle("muted", state === "muted");
+      el.classList.toggle("dv-ok", state === "ok");
+      el.classList.toggle("dv-bad", state === "bad");
+      el.textContent = txt;
+    };
+    if (!val) return mark("muted", needText);
+    const n = byteLen(val, encFmt);
+    if (n < 0) return mark("bad", `${encFmt.toUpperCase()} 格式有误`);
+    const ok = okSizes === "gcm" ? n > 0 : okSizes.includes(n);
+    const tag = algo() === "aes" && ok ? ` (AES-${n * 8})` : "";
+    mark(ok ? "ok" : "bad", ok ? `✓ ${n} 字节${tag}` : `${n} 字节（${needText}）`);
+  };
+
+  const updateMeta = () => {
+    const m = mode.value;
+    const a = algo();
+    const bs = blockSize();
+    padWrap.hidden = m === "gcm" || m === "ctr";
+    ivRow.hidden = m === "ecb";
+    ivLbl.textContent = m === "gcm" ? "Nonce" : "IV";
+    const needKey = a === "aes" ? "需 16/24/32 字节" : a === "sm4" ? "需 16 字节" : a === "des" ? "需 8 字节" : "需 24 或 16 字节";
+    setBadge(keyLenEl, key.value, keyFmt.value, validKeySizes(), needKey);
+    if (m === "gcm") setBadge(ivLenEl, iv.value, ivFmt.value, "gcm", "推荐 12 字节");
+    else if (m !== "ecb") setBadge(ivLenEl, iv.value, ivFmt.value, [bs], `需 ${bs} 字节`);
+    tipEl.textContent =
+      a === "aes"
+        ? "AES 支持 16 / 24 / 32 字节密钥；GCM 含 16 字节认证标签，CBC / ECB 默认 PKCS7（与 Java PKCS5Padding 通用）"
+        : a === "sm4"
+          ? "国密 SM4（GB/T 32907-2016），分组和密钥均为 16 字节（128 位）"
+          : a === "des"
+            ? "DES 密钥与 IV 均为 8 字节（仅供兼容旧系统，新项目请用 AES）"
+            : "3DES 支持标准 24 字节密钥及 16 字节双倍长密钥（K1-K2-K1），IV 为 8 字节";
+  };
+
+  [sub, mode, keyFmt, ivFmt].forEach((el) => el?.addEventListener("change", updateMeta));
+  key.addEventListener("input", updateMeta);
+  iv.addEventListener("input", updateMeta);
+  updateMeta();
+
+  let lastOp: "enc" | "dec" = "enc";
+  const run = async (op: "enc" | "dec") => {
+    lastOp = op;
+    try {
+      const fn = op === "enc" ? Dev.encrypt : Dev.decrypt;
+      const r = await fn({
+        algo: algo(),
+        mode: mode.value,
+        padding: padEl.value,
+        format: fmt.value,
+        key: key.value,
+        keyFmt: keyFmt.value,
+        iv: iv.value,
+        ivFmt: ivFmt.value,
+        text: input.value,
+      });
+      out.value = kept[pfx + "out"] = r;
+      msg.className = "dv-msg dv-ok";
+      msg.textContent = `✓ 已${op === "enc" ? "加密" : "解密"}（${r.length.toLocaleString()} 字符）`;
+      msg.title = "";
+    } catch (e) {
+      out.value = kept[pfx + "out"] = "";
+      msg.className = "dv-msg dv-bad";
+      msg.textContent = errorText(e);
+      msg.title = errorText(e);
+    }
+  };
+
+  pane.onclick = (e) => {
+    const what = (e.target as HTMLElement).closest<HTMLElement>("[data-do]")?.dataset.do;
+    if (!what) return;
+    if (what === "enc" || what === "dec") void run(what);
+    else if (what === "gen-key") {
+      const a = algo();
+      const len = a === "aes" ? Number(kbits!.value) : a === "sm4" ? 16 : a === "des" ? 8 : 24;
+      key.value = kept[pfx + "key"] = randEncoded(len, keyFmt.value);
+      updateMeta();
+    } else if (what === "gen-iv") {
+      const len = mode.value === "gcm" ? 12 : blockSize();
+      iv.value = kept[pfx + "iv"] = randEncoded(len, ivFmt.value);
+      updateMeta();
+    } else if (what === "paste") void navigator.clipboard.readText().then((s) => (input.value = kept[pfx + "in"] = s), showError);
+    else if (what === "clear") input.value = kept[pfx + "in"] = out.value = kept[pfx + "out"] = msg.textContent = "";
+    else if (what === "copy") out.value && copy(out.value);
+    else if (what === "use" && out.value) {
+      input.value = kept[pfx + "in"] = out.value;
+      out.value = kept[pfx + "out"] = msg.textContent = "";
+    }
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      void run(lastOp);
+    }
+  });
+}
+
+function renderRSACrypto(pane: HTMLElement) {
+  pane.innerHTML = `
+    <div class="dv-bar dv-rsa-top">
+      <b>密钥对</b>
+      <label class="dv-opt">位数<select class="dv-rsa-bits"><option value="2048">2048</option><option value="4096">4096</option></select></label>
+      <button data-do="rsa-gen">生成密钥对</button>
+      <span class="dv-msg dv-rsa-kmsg"></span>
+      <span class="l-spacer"></span>
+      <span class="muted dv-tip">支持 PEM 或去掉头尾的纯 Base64；只填私钥也可加密和验签</span>
+    </div>
+    <div class="dv-two">
+      <div class="dv-col"><div class="dv-bar"><b>公钥</b><span class="l-spacer"></span><button data-do="paste-pub">粘贴</button><button data-do="copy-pub">复制</button><button data-do="clear-pub">清空</button></div><textarea class="dv-text dv-short dv-rsa-pub" spellcheck="false" placeholder="-----BEGIN PUBLIC KEY----- ...（已填右侧私钥时可留空）"></textarea></div>
+      <div class="dv-col"><div class="dv-bar"><b>私钥</b><span class="l-spacer"></span><button data-do="paste-priv">粘贴</button><button data-do="copy-priv">复制</button><button data-do="clear-priv">清空</button></div><textarea class="dv-text dv-short dv-rsa-priv" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY----- ...（支持 PKCS#8 和 PKCS#1）"></textarea></div>
+    </div>
+    <div class="dv-two">
+      <div class="dv-col"><div class="dv-bar"><b>输入</b><span class="l-spacer"></span><button data-do="paste">粘贴</button><button data-do="clear">清空</button></div><textarea class="dv-text dv-c-rsa-area dv-in" spellcheck="false" placeholder="明文、密文，或要签名/验签的原文"></textarea></div>
+      <div class="dv-col"><div class="dv-bar"><b>结果 / 签名</b><span class="dv-msg dv-rsa-msg"></span><span class="l-spacer"></span><button data-do="paste-out">粘贴签名</button><button data-do="copy">复制</button><button data-do="use">用作输入</button></div><textarea class="dv-text dv-c-rsa-area dv-out" spellcheck="false" placeholder="加密、解密或签名的结果；验签时把签名放在这里"></textarea></div>
+    </div>
+    <div class="dv-acts">
+      <button class="primary" data-do="rsa-enc">公钥加密</button>
+      <button class="primary" data-do="rsa-dec">私钥解密</button>
+      <label class="dv-opt">填充<select class="dv-rsa-pad"><option value="oaep-sha256">OAEP-SHA256</option><option value="oaep-sha1">OAEP-SHA1</option><option value="pkcs1v15">PKCS#1 v1.5</option></select></label>
+      <span class="dv-sep"></span>
+      <button data-do="rsa-sign">私钥签名</button>
+      <button data-do="rsa-verify">公钥验签</button>
+      <label class="dv-opt">签名<select class="dv-rsa-sig"><option value="pkcs1v15-sha256">SHA-256</option><option value="pss-sha256">SHA-256 (PSS)</option></select></label>
+      <label class="dv-opt">格式<select class="dv-rsa-fmt"><option value="base64">Base64</option><option value="hex">Hex</option><option value="HEX">HEX（大写）</option></select></label>
+    </div>`;
+
+  const bits = bindVal<HTMLSelectElement>(pane, ".dv-rsa-bits", "c_rsa_bits", "2048");
+  const pub = bindVal<HTMLTextAreaElement>(pane, ".dv-rsa-pub", "c_rsa_pub");
+  const priv = bindVal<HTMLTextAreaElement>(pane, ".dv-rsa-priv", "c_rsa_priv");
+  const input = bindVal<HTMLTextAreaElement>(pane, ".dv-in", "c_rsa_in");
+  const out = bindVal<HTMLTextAreaElement>(pane, ".dv-out", "c_rsa_out");
+  const padSel = bindVal<HTMLSelectElement>(pane, ".dv-rsa-pad", "c_rsa_pad", "oaep-sha256");
+  const sigSel = bindVal<HTMLSelectElement>(pane, ".dv-rsa-sig", "c_rsa_sig", "pkcs1v15-sha256");
+  const fmt = bindVal<HTMLSelectElement>(pane, ".dv-rsa-fmt", "c_rsa_fmt", "base64");
+  const kmsg = pane.querySelector<HTMLElement>(".dv-rsa-kmsg")!;
+  const msg = pane.querySelector<HTMLElement>(".dv-rsa-msg")!;
+  const genBtn = pane.querySelector<HTMLButtonElement>('[data-do="rsa-gen"]')!;
+
+  const run = async (op: "encrypt" | "decrypt" | "sign" | "verify") => {
+    try {
+      const scheme = op === "sign" || op === "verify" ? sigSel.value : padSel.value;
+      const r = await Dev.rsa({
+        op,
+        scheme,
+        format: fmt.value,
+        publicKey: pub.value,
+        privateKey: priv.value,
+        text: input.value,
+        signature: op === "verify" ? out.value : "",
+      });
+      msg.className = "dv-msg dv-rsa-msg dv-ok";
+      if (op === "verify") {
+        msg.textContent = "✓ 验签通过";
+      } else {
+        out.value = kept.c_rsa_out = r;
+        const label = op === "encrypt" ? "加密" : op === "decrypt" ? "解密" : "签名";
+        msg.textContent = `✓ 已${label}（${r.length.toLocaleString()} 字符）`;
+      }
+      msg.title = "";
+    } catch (e) {
+      if (op !== "verify") out.value = kept.c_rsa_out = "";
+      msg.className = "dv-msg dv-rsa-msg dv-bad";
+      msg.textContent = errorText(e);
+      msg.title = errorText(e);
+    }
+  };
+
+  pane.onclick = async (e) => {
+    const what = (e.target as HTMLElement).closest<HTMLElement>("[data-do]")?.dataset.do;
+    if (!what) return;
+    if (what === "rsa-gen") {
+      genBtn.disabled = true;
+      kmsg.className = "dv-msg dv-rsa-kmsg muted";
+      kmsg.textContent = "正在生成…";
+      try {
+        const b = Number(bits.value);
+        const kp = await Dev.generateRSA(b);
+        pub.value = kept.c_rsa_pub = kp.publicKey;
+        priv.value = kept.c_rsa_priv = kp.privateKey;
+        kmsg.className = "dv-msg dv-rsa-kmsg dv-ok";
+        kmsg.textContent = `✓ 已生成 ${b} 位密钥对`;
+      } catch (err) {
+        kmsg.className = "dv-msg dv-rsa-kmsg dv-bad";
+        kmsg.textContent = errorText(err);
+      } finally {
+        genBtn.disabled = false;
+      }
+    } else if (what === "rsa-enc") void run("encrypt");
+    else if (what === "rsa-dec") void run("decrypt");
+    else if (what === "rsa-sign") void run("sign");
+    else if (what === "rsa-verify") void run("verify");
+    else if (what === "paste-pub") void navigator.clipboard.readText().then((s) => (pub.value = kept.c_rsa_pub = s), showError);
+    else if (what === "copy-pub") pub.value && copy(pub.value, "已复制公钥");
+    else if (what === "clear-pub") pub.value = kept.c_rsa_pub = "";
+    else if (what === "paste-priv") void navigator.clipboard.readText().then((s) => (priv.value = kept.c_rsa_priv = s), showError);
+    else if (what === "copy-priv") priv.value && copy(priv.value, "已复制私钥");
+    else if (what === "clear-priv") priv.value = kept.c_rsa_priv = "";
+    else if (what === "paste") void navigator.clipboard.readText().then((s) => (input.value = kept.c_rsa_in = s), showError);
+    else if (what === "paste-out") void navigator.clipboard.readText().then((s) => (out.value = kept.c_rsa_out = s), showError);
+    else if (what === "clear") input.value = kept.c_rsa_in = out.value = kept.c_rsa_out = msg.textContent = "";
+    else if (what === "copy") out.value && copy(out.value);
+    else if (what === "use" && out.value) {
+      input.value = kept.c_rsa_in = out.value;
+      out.value = kept.c_rsa_out = msg.textContent = "";
+    }
+  };
 }
 
 // ---- Running HTML ----

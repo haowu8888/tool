@@ -189,6 +189,7 @@ func (r *Reminder) place() {
 			DisableMaximize: true,
 			DisableShadow:   true,
 		})
+		markToolWindow("待办提醒")
 		r.win.SetVisibleOnAllWorkspaces(true)
 		win := r.win
 		// Alt+F4 folds it away like its ×; the next place makes another.

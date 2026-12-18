@@ -16,10 +16,10 @@ import (
 )
 
 var (
-	shell32                   = syscall.NewLazyDLL("shell32.dll")
+	shell32                   = systemDLL("shell32.dll")
 	shellExecuteW             = shell32.NewProc("ShellExecuteW")
 	shGetFolderPath           = shell32.NewProc("SHGetFolderPathW")
-	kernel32                  = syscall.NewLazyDLL("kernel32.dll")
+	kernel32                  = systemDLL("kernel32.dll")
 	expandEnvironmentStringsW = kernel32.NewProc("ExpandEnvironmentStringsW")
 )
 

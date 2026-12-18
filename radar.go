@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -69,11 +70,18 @@ func (r *Radar) load() {
 
 func (r *Radar) watch() {
 	for {
-		if err := r.fetch(); err != nil {
+		if err := r.fetch(); err != nil && !isLocalRadarOffline(err) {
 			log.Println("radar:", err)
 		}
 		time.Sleep(radarEvery)
 	}
+}
+
+// isLocalRadarOffline skips logging when Publisher (127.0.0.1:14180) is
+// simply not running.
+func isLocalRadarOffline(err error) bool {
+	var opErr *net.OpError
+	return errors.As(err, &opErr) && opErr.Op == "dial"
 }
 
 // fetch asks the site for the day's topics and pops them up when new.

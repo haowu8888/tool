@@ -130,6 +130,8 @@ type Monitor struct {
 	info     *SystemInfo
 
 	settings *Settings
+	main     *mygo.Window
+	overlay  *Overlay
 }
 
 // Watch starts or stops a watcher; sampling runs while any watches.
@@ -227,8 +229,19 @@ func (m *Monitor) run(stop <-chan struct{}) {
 		sensors.add(&sample, m.settings.current().Monitor.SensorsURL)
 		m.mu.Lock()
 		m.last = sample
+		pageOn := m.watchers["page"] && !m.hidden
+		overlayOn := m.watchers["overlay"]
+		mainWin := m.main
+		ov := m.overlay
 		m.mu.Unlock()
-		MonitorSampled.Broadcast(sample)
+		if pageOn && mainWin != nil {
+			MonitorSampled.Emit(mainWin, sample)
+		}
+		if overlayOn && ov != nil {
+			if ow := ov.window(); ow != nil {
+				MonitorSampled.Emit(ow, sample)
+			}
+		}
 		interval := time.Duration(m.settings.current().Monitor.Interval) * time.Millisecond
 		select {
 		case <-stop:

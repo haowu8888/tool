@@ -111,7 +111,10 @@ type Clips struct {
 	mu       sync.Mutex
 	items    []clipEntry
 	loaded   bool
+	dirty    bool
+	saveT    *time.Timer
 	settings *Settings
+	main     *mygo.Window
 	popup    *mygo.Window
 	popupMu  sync.Mutex // one summon at a time
 	// prev is the window that had the keys when the popup came up, where
@@ -181,12 +184,56 @@ func (c *Clips) list() []ClipItem {
 	return out
 }
 
-// changed saves the history and tells the pages. Call it with mu held.
+// changed saves the history immediately and tells the pages. Call with mu held.
 func (c *Clips) changed() {
+	c.saveNowLocked()
+	c.notifyLocked()
+}
+
+// changedSoon tells the pages at once and coalesces rapid clipboard writes
+// onto disk. Call with mu held.
+func (c *Clips) changedSoon() {
+	c.dirty = true
+	if c.saveT == nil {
+		c.saveT = time.AfterFunc(800*time.Millisecond, c.Flush)
+	} else {
+		c.saveT.Reset(800 * time.Millisecond)
+	}
+	c.notifyLocked()
+}
+
+func (c *Clips) saveNowLocked() {
+	if c.saveT != nil {
+		c.saveT.Stop()
+		c.saveT = nil
+	}
+	c.dirty = false
 	if err := writeJSONOnce("clipboard.json", c.items); err != nil {
 		log.Println("clipboard history:", err)
 	}
-	ClipsChanged.Broadcast(c.list())
+}
+
+// Flush writes any pending clipboard history changes to disk before quit.
+func (c *Clips) Flush() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.dirty {
+		c.saveNowLocked()
+	}
+}
+
+func (c *Clips) notifyLocked() {
+	list := c.list()
+	if c.main != nil || c.popup != nil {
+		if c.main != nil {
+			ClipsChanged.Emit(c.main, list)
+		}
+		if c.popup != nil {
+			ClipsChanged.Emit(c.popup, list)
+		}
+	} else {
+		ClipsChanged.Broadcast(list)
+	}
 }
 
 func clipDir() (string, error) { return configPath("clip-files") }
@@ -205,22 +252,24 @@ func (c *Clips) serve() {
 	})
 }
 
-// watch keeps what is copied, as long as the app runs. Windows counts the
-// clipboard's changes, which costs nothing to ask.
+// watch keeps what is copied, as long as the app runs, woken by OS clipboard
+// notifications rather than constant polling.
 func (c *Clips) watch() {
 	// The history is read now, which also clears away what older versions
 	// left beside it.
 	c.mu.Lock()
 	c.load()
 	c.mu.Unlock()
+	updates := listenClipboard()
+	expireTick := time.NewTicker(10 * time.Minute)
+	defer expireTick.Stop()
 	last := clipboardSeq()
-	var expired time.Time
 	for {
-		time.Sleep(400 * time.Millisecond)
-		// Items past their days go, looked for every little while.
-		if time.Since(expired) > 10*time.Minute {
-			expired = time.Now()
+		select {
+		case <-expireTick.C:
 			c.expire()
+			continue
+		case <-updates:
 		}
 		seq := clipboardSeq()
 		if seq == last {
@@ -235,6 +284,9 @@ func (c *Clips) watch() {
 		}
 		// The copying app may still be putting its formats on.
 		time.Sleep(100 * time.Millisecond)
+		if now := clipboardSeq(); now != seq {
+			last = now
+		}
 		if clipboardPrivate() {
 			continue
 		}
@@ -332,7 +384,7 @@ func (c *Clips) add(e *clipEntry, own bool) {
 		}
 		c.items = slices.Delete(c.items, i, i+1)
 		c.items = slices.Insert(c.items, 0, old)
-		c.changed()
+		c.changedSoon()
 		return
 	}
 	e.ID = newID()
@@ -361,7 +413,7 @@ func (c *Clips) add(e *clipEntry, own bool) {
 	}
 	c.items = slices.Insert(c.items, 0, *e)
 	c.trim()
-	c.changed()
+	c.changedSoon()
 }
 
 // trim lets the oldest go, past the number the settings keep, and the
@@ -590,6 +642,7 @@ func (c *Clips) summon() {
 			DisableMaximize: true,
 			BackgroundColor: "light-dark(#ffffff, #1a1d23)", // the page's --card
 		})
+		markToolWindow("剪贴板历史")
 		// Alt+F4 hides it, for the next time.
 		c.popup.OnClose(func(e *mygo.CloseEvent) {
 			if appQuitting.Load() {
@@ -604,7 +657,7 @@ func (c *Clips) summon() {
 	x := min(max(p.X-24, wa.X+8), wa.X+wa.Width-clipPopupWidth-8)
 	y := min(max(p.Y+16, wa.Y+8), wa.Y+wa.Height-clipPopupHeight-8)
 	c.popup.SetBounds(mygo.Rectangle{X: x, Y: y, Width: clipPopupWidth, Height: clipPopupHeight})
-	ClipsSummoned.Broadcast(0)
+	ClipsSummoned.Emit(c.popup, 0)
 	c.popup.Show()
 	c.popup.Focus()
 	// It may have come up behind the window in front, as one run as

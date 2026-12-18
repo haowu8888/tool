@@ -67,6 +67,7 @@ type Launcher struct {
 	// hideWindow, when set, hides the toolbox window.
 	hideWindow func()
 	settings   *Settings
+	main       *mygo.Window
 }
 
 var defaultCategories = []string{"常用", "系统工具", "开发", "办公"}
@@ -410,7 +411,11 @@ func (l *Launcher) change(fn func(d *LauncherData) error) error {
 	if err := l.save(); err != nil {
 		return err
 	}
-	LauncherChanged.Broadcast(l.snapshot())
+	if l.main != nil {
+		LauncherChanged.Emit(l.main, l.snapshot())
+	} else {
+		LauncherChanged.Broadcast(l.snapshot())
+	}
 	return nil
 }
 

@@ -67,7 +67,9 @@ stages:
               VERSION="${BASE%.*}.$FLOW_RUN_NUMBER"
               sed -i -E "s/^(\s*version: \")[^\"]+/\1$VERSION/" mygo.config.ts
               echo "版本 $VERSION（运行 #$FLOW_RUN_NUMBER，提交 $(git rev-parse --short HEAD)）"
-              # 先在 Linux 上对 Windows 做一次 vet，编译错误早点暴露
+              # 先跑跨平台单测与 Windows vet，逻辑回归和编译错误早点暴露
+              bun test ./.dev/test/
+              go test -count=1 ./...
               GOOS=windows GOARCH=amd64 go vet ./...
               bun run build -- -platform windows/amd64
               # 免安装版：exe 和旁边的资源一起打成 zip；安装包单独上传

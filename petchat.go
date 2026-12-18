@@ -30,6 +30,12 @@ type PetChat struct {
 	onMove       func() // after it showed, moved or hid: the reminder bubble keeps clear of it
 }
 
+func (p *PetChat) window() *mygo.Window {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.win
+}
+
 // Open shows the chat beside the ball, or in the work area's corner when
 // the ball is hidden, and gives it the keys.
 func (p *PetChat) Open() {
@@ -52,6 +58,7 @@ func (p *PetChat) Open() {
 			DisableMaximize: true,
 			BackgroundColor: "light-dark(#ffffff, #1a1d23)", // the page's --card
 		})
+		markToolWindow("和桌宠聊天")
 		// Alt+F4 hides it, the chat kept; quitting lets it close.
 		p.win.OnClose(func(e *mygo.CloseEvent) {
 			if appQuitting.Load() {

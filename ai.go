@@ -54,6 +54,8 @@ type AI struct {
 	mu       sync.Mutex
 	cancels  map[string]context.CancelFunc
 	settings *Settings
+	main     *mygo.Window
+	chat     *PetChat
 }
 
 const aiSystemPrompt = "You are a writing assistant embedded in a notes editor. " +
@@ -95,12 +97,19 @@ func (a *AI) Write(req AIRequest) (string, error) {
 		{"role": "system", "content": aiSystemPrompt},
 		{"role": "user", "content": task + "\n\n" + about + "Text:\n\"\"\"\n" + req.Text + "\n\"\"\""},
 	}
-	return a.start(cfg, messages), nil
+	return a.start(cfg, messages, a.main), nil
 }
 
 // start sends messages to the AI and returns the request's ID; AIChunk
-// brings the answer.
-func (a *AI) start(cfg AISettings, messages []map[string]string) string {
+// brings the answer to target (or broadcasts when target is nil).
+func (a *AI) start(cfg AISettings, messages []map[string]string, target *mygo.Window) string {
+	emit := func(ev AIChunkEvent) {
+		if target != nil {
+			AIChunk.Emit(target, ev)
+		} else {
+			AIChunk.Broadcast(ev)
+		}
+	}
 	id := newID()
 	// Slow models take a minute to start; the user can cancel.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
@@ -118,13 +127,13 @@ func (a *AI) start(cfg AISettings, messages []map[string]string) string {
 			a.mu.Unlock()
 		}()
 		err := chat(ctx, cfg, messages, func(text string) {
-			AIChunk.Broadcast(AIChunkEvent{ID: id, Text: text})
+			emit(AIChunkEvent{ID: id, Text: text})
 		})
 		end := AIChunkEvent{ID: id, Done: true}
 		if err != nil && !errors.Is(err, context.Canceled) {
 			end.Error = err.Error()
 		}
-		AIChunk.Broadcast(end)
+		emit(end)
 	}()
 	return id
 }
@@ -183,7 +192,11 @@ func (a *AI) Chat(req AIChatRequest) (string, error) {
 		}
 		messages = append(messages, map[string]string{"role": m.Role, "content": content})
 	}
-	return a.start(cfg, messages), nil
+	var target *mygo.Window
+	if a.chat != nil {
+		target = a.chat.window()
+	}
+	return a.start(cfg, messages, target), nil
 }
 
 // Cancel stops a request.

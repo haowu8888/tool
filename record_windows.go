@@ -19,19 +19,19 @@ import (
 // It all runs on one thread of its own.
 
 var (
-	ole32                  = syscall.NewLazyDLL("ole32.dll")
+	ole32                  = systemDLL("ole32.dll")
 	coInitializeEx         = ole32.NewProc("CoInitializeEx")
 	coUninitialize         = ole32.NewProc("CoUninitialize")
 	coCreateInstance       = ole32.NewProc("CoCreateInstance")
 	coTaskMemFree          = ole32.NewProc("CoTaskMemFree")
-	mfplat                 = syscall.NewLazyDLL("mfplat.dll")
+	mfplat                 = systemDLL("mfplat.dll")
 	mfStartup              = mfplat.NewProc("MFStartup")
 	mfShutdown             = mfplat.NewProc("MFShutdown")
 	mfCreateMediaType      = mfplat.NewProc("MFCreateMediaType")
 	mfCreateAttributes     = mfplat.NewProc("MFCreateAttributes")
 	mfCreateSample         = mfplat.NewProc("MFCreateSample")
 	mfCreateMemoryBuffer   = mfplat.NewProc("MFCreateMemoryBuffer")
-	mfreadwrite            = syscall.NewLazyDLL("mfreadwrite.dll")
+	mfreadwrite            = systemDLL("mfreadwrite.dll")
 	mfCreateSinkWriter     = mfreadwrite.NewProc("MFCreateSinkWriterFromURL")
 	queryPerformanceCount  = kernel32.NewProc("QueryPerformanceCounter")
 	queryPerformanceFreq   = kernel32.NewProc("QueryPerformanceFrequency")

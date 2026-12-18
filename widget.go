@@ -179,11 +179,13 @@ func (w *Widget) Drag() {
 				win.SetPosition(x, y)
 			}
 		}
-		x, y = keepOnScreen(x, y, w.windowSize(), w.settings.current().Widget.Snap)
+		wSize := w.windowSize()
+		snap := w.settings.current().Widget.Snap
+		x, y = keepOnScreen(x, y, wSize, snap)
 		win.SetPosition(x, y)
 		// Saving applies the settings: the ball tucks in once the pointer
 		// leaves it.
-		w.settings.placeWidget(x, y)
+		w.settings.placeWidget(x, y, wSize, snap)
 		if w.onMove != nil {
 			w.onMove()
 		}
@@ -252,7 +254,15 @@ func (w *Widget) apply(s WidgetSettings) {
 	}
 	size := s.Size + 2*widgetPad
 	x, y := s.X, s.Y
-	if !s.Placed || !onScreen(x, y, size) {
+	placeOK := false
+	if s.Placed {
+		if s.Place != nil {
+			x, y, placeOK = s.Place.resolve(size, size)
+		} else if onScreen(x, y, size) {
+			placeOK = true
+		}
+	}
+	if !placeOK {
 		wa := mygo.Screen.PrimaryDisplay().WorkArea
 		x, y = wa.X+wa.Width-size-24, wa.Y+wa.Height*2/3
 	}
@@ -279,6 +289,7 @@ func (w *Widget) apply(s WidgetSettings) {
 			DisableMaximize: true,
 			DisableShadow:   true,
 		})
+		markToolWindow("工具箱悬浮球")
 		w.win.SetVisibleOnAllWorkspaces(true)
 		win := w.win
 		// Alt+F4 closes it for good; the next apply makes another.
@@ -295,9 +306,19 @@ func (w *Widget) apply(s WidgetSettings) {
 	}
 	w.x, w.y = x, y
 	w.edge = 0
+	actualW := w.win.Bounds().Width
+	if s.Placed && s.Place != nil && s.Place.Edge == 1 && actualW != size {
+		wa := mygo.Screen.DisplayNearestPoint(mygo.Point{X: x + size/2, Y: y + size/2}).WorkArea
+		x = max(wa.X, wa.X+wa.Width-actualW)
+		w.x = x
+	}
 	if s.Snap && s.Tuck {
 		// Windows may keep the window a little wider than asked.
-		w.edge = edgeOf(x, y, w.win.Bounds().Width)
+		w.edge = edgeOf(x, y, actualW)
+	}
+	// Backfill proportional placement for settings saved before Place existed.
+	if s.Placed && s.Place == nil && onScreen(x, y, actualW) {
+		go w.settings.placeWidget(x, y, actualW, s.Snap)
 	}
 	w.slides++ // stop a slide
 	w.tucked = w.edge != 0 && !w.dragging && !w.menuOpen && !w.alert && !w.pointerOver()

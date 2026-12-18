@@ -87,6 +87,7 @@ const maxActivity = 200
 type Board struct {
 	mu   sync.Mutex
 	data *BoardData // loaded on first use
+	main *mygo.Window
 }
 
 // List returns the board.
@@ -433,7 +434,11 @@ func (b *Board) change(fn func(d *BoardData) error) error {
 		b.data = saved
 		return err
 	}
-	BoardChanged.Broadcast(b.snapshot())
+	if b.main != nil {
+		BoardChanged.Emit(b.main, b.snapshot())
+	} else {
+		BoardChanged.Broadcast(b.snapshot())
+	}
 	return nil
 }
 

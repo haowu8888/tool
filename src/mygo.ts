@@ -218,6 +218,28 @@ export interface CPUSample {
   power: number;
 }
 
+/** CipherReq asks a symmetric cipher to encrypt or decrypt text. */
+export interface CipherReq {
+  /** "pass", "aes", "3des", "des", "sm4" */
+  algo: string;
+  /** "gcm", "cbc", "ctr", "ecb" */
+  mode: string;
+  /** "pkcs7", "zero", "none" */
+  padding: string;
+  /** "base64", "hex", "HEX" */
+  format: string;
+  /** passphrase (for "pass") or raw key */
+  key: string;
+  /** "utf8", "hex", "base64" */
+  keyFmt: string;
+  /** nonce or IV */
+  iv: string;
+  /** "utf8", "hex", "base64" */
+  ivFmt: string;
+  /** plaintext (encrypt) or ciphertext (decrypt) */
+  text: string;
+}
+
 /**
  * ClipItem is something copied, for the pages: a text (its start), a
  * picture or files.
@@ -321,6 +343,24 @@ export interface EditImage {
   /** the file, which 覆盖原图 writes over; "" for none */
   path: string;
   size: number;
+}
+
+/**
+ * FloatingPlace remembers a floating window's proportional position on its
+ * display's work area, so switching between physical and virtual displays
+ * (different resolutions and DPI scales) scales its placement smoothly.
+ */
+export interface FloatingPlace {
+  x: number;
+  y: number;
+  /** -1 left, 1 right, 0 none */
+  edge?: number;
+  /** 0..1 across workArea.Width - winW */
+  rx?: number;
+  /** 0..1 across workArea.Height - winH */
+  ry?: number;
+  /** work area [X, Y, W, H] when placed */
+  work?: number[];
 }
 
 /** FlowAlert is a run that failed, until the user looks at it. */
@@ -647,6 +687,7 @@ export interface OverlaySettings {
   x: number;
   y: number;
   placed: boolean;
+  place?: FloatingPlace;
 }
 
 /**
@@ -673,6 +714,8 @@ export interface PinInfo {
   /** ocr or translate to do at once */
   mode: string;
   pad: number;
+  ocr?: OCRResult;
+  tr?: Translation;
 }
 
 /**
@@ -703,6 +746,30 @@ export interface ProcessSample {
   cpu: number;
   memory: number;
   pids: number[];
+}
+
+/** RSAKeyPair holds a PEM-encoded RSA public and private key pair. */
+export interface RSAKeyPair {
+  publicKey: string;
+  privateKey: string;
+}
+
+/** RSAReq asks RSA to encrypt, decrypt, sign or verify. */
+export interface RSAReq {
+  /** "encrypt", "decrypt", "sign", "verify" */
+  op: string;
+  /** "oaep-sha256", "oaep-sha1", "pkcs1v15", "pkcs1v15-sha256", "pss-sha256" */
+  scheme: string;
+  /** "base64", "hex", "HEX" */
+  format: string;
+  /** PEM or bare Base64 */
+  publicKey: string;
+  /** PEM or bare Base64 */
+  privateKey: string;
+  /** plaintext (encrypt/sign/verify) or ciphertext (decrypt) */
+  text: string;
+  /** signature to check when Op == "verify" */
+  signature: string;
 }
 
 /** RadarAlert is the day's topics not yet seen to; none when Date is empty. */
@@ -1051,6 +1118,8 @@ export interface ToolSetting {
 export interface Translation {
   /** zh or en */
   to: string;
+  /** google, bing or ai */
+  engine?: string;
   text: string;
   lines: string[];
 }
@@ -1113,6 +1182,7 @@ export interface WidgetSettings {
   x: number;
   y: number;
   placed: boolean;
+  place?: FloatingPlace;
 }
 
 // ---- Services ----
@@ -1695,12 +1765,11 @@ export const Shot = {
   },
   /**
    * Translate translates a pinned picture's text, a line for a line so
-   * that it can cover the picture's, with the engine of the settings: free
-   * machine translation, or the AI service. To is zh, en, or auto as the
-   * settings say.
+   * that it can cover the picture's, with the given engine (or settings'
+   * engine when empty): auto, google, bing or ai. To is zh, en, or auto.
    */
-  translate(id: string, to: string): Promise<Translation> {
-    return call("Shot.Translate", id, to);
+  translate(id: string, to: string, engine: string): Promise<Translation> {
+    return call("Shot.Translate", id, to, engine);
   },
 } as const;
 
@@ -1799,6 +1868,10 @@ export const Clips = {
   /** Edit opens a copied picture in the image editor. */
   edit(id: string): Promise<void> {
     return call("Clips.Edit", id);
+  },
+  /** Flush writes any pending clipboard history changes to disk before quit. */
+  flush(): Promise<void> {
+    return call("Clips.Flush");
   },
   /** Hide hides the popup. */
   hide(): Promise<void> {
@@ -2044,6 +2117,24 @@ export const Dev = {
   decodeQRFile(path: string): Promise<DevQRResult> {
     return call("Dev.DecodeQRFile", path);
   },
+  /** Decrypt decodes Base64 or Hex ciphertext and decrypts it back to UTF-8 text. */
+  decrypt(req: CipherReq): Promise<string> {
+    return call("Dev.Decrypt", req);
+  },
+  /**
+   * Encrypt encrypts UTF-8 text with the chosen symmetric cipher and encodes
+   * the ciphertext as Base64 or Hex.
+   */
+  encrypt(req: CipherReq): Promise<string> {
+    return call("Dev.Encrypt", req);
+  },
+  /**
+   * GenerateRSA makes a new PEM-encoded RSA key pair (PKCS#8 private key and
+   * PKIX public key).
+   */
+  generateRSA(bits: number): Promise<RSAKeyPair> {
+    return call("Dev.GenerateRSA", bits);
+  },
   /** Gold gets the prices of gold (and silver) now. */
   gold(): Promise<GoldQuotes> {
     return call("Dev.Gold");
@@ -2058,6 +2149,10 @@ export const Dev = {
   /** QR makes a QR code of a text: a PNG in base64. */
   qr(text: string, size: number): Promise<string> {
     return call("Dev.QR", text, size);
+  },
+  /** RSA encrypts, decrypts, signs or verifies with PEM or bare-Base64 RSA keys. */
+  rsa(req: RSAReq): Promise<string> {
+    return call("Dev.RSA", req);
   },
   /**
    * RunHTML serves a page of the HTML tab under a new address, which its

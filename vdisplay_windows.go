@@ -25,7 +25,7 @@ const (
 var usbmmiddInterface = syscall.GUID{Data1: 0xb5ffd75f, Data2: 0xda40, Data3: 0x4353, Data4: [8]byte{0x8f, 0xf8, 0xb6, 0xda, 0xf6, 0xf1, 0xd8, 0xca}}
 
 var (
-	cfgmgr32                     = syscall.NewLazyDLL("cfgmgr32.dll")
+	cfgmgr32                     = systemDLL("cfgmgr32.dll")
 	cmGetDeviceInterfaceListSize = cfgmgr32.NewProc("CM_Get_Device_Interface_List_SizeW")
 	cmGetDeviceInterfaceList     = cfgmgr32.NewProc("CM_Get_Device_Interface_ListW")
 	enumDisplayDevices           = user32.NewProc("EnumDisplayDevicesW")
@@ -480,7 +480,7 @@ func heldByRustDesk() bool {
 }
 
 var (
-	ntdll                     = syscall.NewLazyDLL("ntdll.dll")
+	ntdll                     = systemDLL("ntdll.dll")
 	ntQueryInformationProcess = ntdll.NewProc("NtQueryInformationProcess")
 )
 

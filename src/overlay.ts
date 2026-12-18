@@ -1,7 +1,7 @@
 // The monitor overlay's page: the numbers the user picks, in a small bar
 // on top of the other windows. Dragging moves it, a double click opens the
 // monitor, a right click shows its menu.
-import { diskTemp, fanGuess, feedFan, level, loadLevel } from "./monitor";
+import { diskTemp, fanGuess, feedFan, level, loadLevel } from "./monutil";
 import { Monitor, Overlay, events, type MonitorSample } from "./mygo";
 import { onSettings, settings } from "./settings";
 

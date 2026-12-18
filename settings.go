@@ -70,6 +70,83 @@ type MonitorSettings struct {
 	Overlay    OverlaySettings `json:"overlay"`
 }
 
+// FloatingPlace remembers a floating window's proportional position on its
+// display's work area, so switching between physical and virtual displays
+// (different resolutions and DPI scales) scales its placement smoothly.
+type FloatingPlace struct {
+	X    int     `json:"x"`
+	Y    int     `json:"y"`
+	Edge int     `json:"edge,omitempty"` // -1 left, 1 right, 0 none
+	RX   float64 `json:"rx,omitempty"`   // 0..1 across workArea.Width - winW
+	RY   float64 `json:"ry,omitempty"`   // 0..1 across workArea.Height - winH
+	Work [4]int  `json:"work,omitempty"` // work area [X, Y, W, H] when placed
+}
+
+// resolve maps a saved position onto the current displays' work areas:
+// exact X, Y when the work area matches, else scaled proportionally (and
+// kept stuck to the same left/right edge when Edge != 0).
+func (p FloatingPlace) resolve(w, h int) (x, y int, ok bool) {
+	displays := mygo.Screen.Displays()
+	if len(displays) == 0 {
+		return 0, 0, false
+	}
+	if onDisplay(p.X+w/2, p.Y+h/2) {
+		wa := mygo.Screen.DisplayNearestPoint(mygo.Point{X: p.X + w/2, Y: p.Y + h/2}).WorkArea
+		if p.Work == [4]int{wa.X, wa.Y, wa.Width, wa.Height} || p.Work[2] == 0 {
+			return min(max(p.X, wa.X), wa.X+wa.Width-w), min(max(p.Y, wa.Y), wa.Y+wa.Height-h), true
+		}
+	}
+	wa := mygo.Screen.PrimaryDisplay().WorkArea
+	if onDisplay(p.X+w/2, p.Y+h/2) {
+		wa = mygo.Screen.DisplayNearestPoint(mygo.Point{X: p.X + w/2, Y: p.Y + h/2}).WorkArea
+	}
+	return p.resolveOn(wa, w, h)
+}
+
+func (p FloatingPlace) resolveOn(wa mygo.Rectangle, w, h int) (x, y int, ok bool) {
+	if p.Work == [4]int{wa.X, wa.Y, wa.Width, wa.Height} {
+		return min(max(p.X, wa.X), wa.X+wa.Width-w), min(max(p.Y, wa.Y), wa.Y+wa.Height-h), true
+	}
+	if p.Work[2] <= 0 || p.Work[3] <= 0 {
+		return 0, 0, false
+	}
+	rx, ry := min(max(p.RX, 0), 1), min(max(p.RY, 0), 1)
+	spanX, spanY := max(wa.Width-w, 0), max(wa.Height-h, 0)
+	switch p.Edge {
+	case -1:
+		x = wa.X
+	case 1:
+		x = wa.X + spanX
+	default:
+		x = wa.X + int(rx*float64(spanX)+0.5)
+	}
+	y = wa.Y + int(ry*float64(spanY)+0.5)
+	return x, y, true
+}
+
+func makeFloatingPlace(x, y, w, h, edge int) FloatingPlace {
+	wa := mygo.Screen.DisplayNearestPoint(mygo.Point{X: x + w/2, Y: y + h/2}).WorkArea
+	return makeFloatingPlaceOn(wa, x, y, w, h, edge)
+}
+
+func makeFloatingPlaceOn(wa mygo.Rectangle, x, y, w, h, edge int) FloatingPlace {
+	var rx, ry float64
+	if spanX := wa.Width - w; spanX > 0 {
+		rx = min(max(float64(x-wa.X)/float64(spanX), 0), 1)
+	}
+	if spanY := wa.Height - h; spanY > 0 {
+		ry = min(max(float64(y-wa.Y)/float64(spanY), 0), 1)
+	}
+	return FloatingPlace{
+		X:    x,
+		Y:    y,
+		Edge: edge,
+		RX:   rx,
+		RY:   ry,
+		Work: [4]int{wa.X, wa.Y, wa.Width, wa.Height},
+	}
+}
+
 // OverlaySettings are the monitor overlay's: a small window on top with
 // the numbers the user picks.
 type OverlaySettings struct {
@@ -82,9 +159,10 @@ type OverlaySettings struct {
 	ClickThrough bool     `json:"clickThrough"` // clicks go to the windows below
 	// X and Y are where it was dragged to; Placed is false until then.
 	// Save keeps them as they are.
-	X      int  `json:"x"`
-	Y      int  `json:"y"`
-	Placed bool `json:"placed"`
+	X      int            `json:"x"`
+	Y      int            `json:"y"`
+	Placed bool           `json:"placed"`
+	Place  *FloatingPlace `json:"place,omitempty"`
 }
 
 // ReminderSettings are the reminder bubble's.
@@ -114,9 +192,10 @@ type WidgetSettings struct {
 	Images []string `json:"images"`
 	// X and Y are the window's position, kept by dragging it; Placed is
 	// false until then. Save keeps them as they are.
-	X      int  `json:"x"`
-	Y      int  `json:"y"`
-	Placed bool `json:"placed"`
+	X      int            `json:"x"`
+	Y      int            `json:"y"`
+	Placed bool           `json:"placed"`
+	Place  *FloatingPlace `json:"place,omitempty"`
 }
 
 // ToolSetting is a tool of the sidebar.
@@ -212,11 +291,11 @@ func (st *Settings) Save(s AppSettings) error {
 		w, o, bg := cur.Widget, cur.Monitor.Overlay, cur.Appearance.Background
 		*cur = s
 		cur.Appearance.Background = bg
-		cur.Widget.X, cur.Widget.Y, cur.Widget.Placed, cur.Widget.Images = w.X, w.Y, w.Placed, w.Images
+		cur.Widget.X, cur.Widget.Y, cur.Widget.Placed, cur.Widget.Place, cur.Widget.Images = w.X, w.Y, w.Placed, w.Place, w.Images
 		if !slices.Contains(w.Images, cur.Widget.Image) {
 			cur.Widget.Image = w.Image
 		}
-		cur.Monitor.Overlay.X, cur.Monitor.Overlay.Y, cur.Monitor.Overlay.Placed = o.X, o.Y, o.Placed
+		cur.Monitor.Overlay.X, cur.Monitor.Overlay.Y, cur.Monitor.Overlay.Placed, cur.Monitor.Overlay.Place = o.X, o.Y, o.Placed, o.Place
 	})
 }
 
@@ -255,17 +334,27 @@ func (st *Settings) OpenDataFolder() error {
 
 // ResetWidget puts the floating ball back in its first place.
 func (st *Settings) ResetWidget() error {
-	return st.change(func(s *AppSettings) { s.Widget.Placed = false })
+	return st.change(func(s *AppSettings) { s.Widget.Placed, s.Widget.Place = false, nil })
 }
 
 // placeOverlay keeps where the monitor overlay was dragged to.
-func (st *Settings) placeOverlay(x, y int) {
-	st.change(func(s *AppSettings) { s.Monitor.Overlay.X, s.Monitor.Overlay.Y, s.Monitor.Overlay.Placed = x, y, true })
+func (st *Settings) placeOverlay(x, y, w, h int) {
+	p := makeFloatingPlace(x, y, w, h, 0)
+	st.change(func(s *AppSettings) {
+		s.Monitor.Overlay.X, s.Monitor.Overlay.Y, s.Monitor.Overlay.Placed, s.Monitor.Overlay.Place = x, y, true, &p
+	})
 }
 
 // placeWidget keeps where the floating ball was dragged to.
-func (st *Settings) placeWidget(x, y int) {
-	st.change(func(s *AppSettings) { s.Widget.X, s.Widget.Y, s.Widget.Placed = x, y, true })
+func (st *Settings) placeWidget(x, y, size int, snap bool) {
+	edge := 0
+	if snap {
+		edge = edgeOf(x, y, size)
+	}
+	p := makeFloatingPlace(x, y, size, size, edge)
+	st.change(func(s *AppSettings) {
+		s.Widget.X, s.Widget.Y, s.Widget.Placed, s.Widget.Place = x, y, true, &p
+	})
 }
 
 // current returns the settings, the defaults when they cannot be read.

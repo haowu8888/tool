@@ -6,6 +6,8 @@ import "time"
 
 func clipboardSeq() uint32 { return 0 }
 
+func listenClipboard() <-chan struct{} { return make(chan struct{}) }
+
 func clipboardPrivate() bool { return false }
 
 func foregroundWindow() uintptr { return 0 }

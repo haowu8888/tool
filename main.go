@@ -4,6 +4,8 @@ import (
 	_ "embed"
 	"fmt"
 	"log"
+	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -39,11 +41,13 @@ func main() {
 	ai := &AI{settings: settings}
 	monitor := &Monitor{settings: settings}
 	overlay := &Overlay{settings: settings, monitor: monitor}
+	monitor.overlay = overlay
 	shot := &Shot{settings: settings}
 	record := &Record{shot: shot, settings: settings}
 	shot.rec = record
 	clips := &Clips{settings: settings}
 	petChat := &PetChat{widget: widget}
+	ai.chat = petChat
 	reminder.chat = petChat
 	services := &Services{}
 	flow := &Flow{}
@@ -88,20 +92,23 @@ func main() {
 
 	// Start in the saved appearance, without a flash of the other.
 	prefs := settings.Get()
-	cleanAppearance(prefs)
 	applyTheme(prefs.Theme)
 
-	// The displays the virtual display replaced come back however the app
-	// ends, and after a crash with the next launch.
-	restoreDisplaysLeftOver()
 	mygo.App.OnQuit(func() {
+		clips.Flush()
 		virtual.stop(nil)
 		record.quit()
 	})
 
 	mygo.App.WhenReady(func() {
-		// Started at login, it waits in the tray if the user wants so.
-		hidden := prefs.StartHidden && mygo.App.WasOpenedAtLogin()
+		cleanAppearance(prefs)
+		// The displays the virtual display replaced come back however the app
+		// ends, and after a crash with the next launch (inside WhenReady so
+		// `mygo generate` never touches live displays).
+		restoreDisplaysLeftOver()
+		// Started at login (or with --hidden), it waits in the tray if the
+		// user wants so.
+		hidden := (prefs.StartHidden && mygo.App.WasOpenedAtLogin()) || slices.Contains(os.Args[1:], "--hidden")
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:           "工具箱",
 			Width:           920,
@@ -117,6 +124,7 @@ func main() {
 			Hidden: hidden,
 		})
 		// The monitor's page watches only while the window can be seen.
+		fitMainWindow(win)
 		monitor.setHidden(hidden)
 		flow.setHidden(hidden)
 		win.OnHide(func() {
@@ -188,7 +196,11 @@ func main() {
 		mygo.Power.OnUnlockScreen(func() { virtual.setLocked(false) })
 		launcher.hideWindow = win.Hide
 		// Started again, as from the Start menu while it waits in the tray.
-		mygo.App.OnSecondInstance(func([]string, string) { showWindow() })
+		mygo.App.OnSecondInstance(func(args []string, _ string) {
+			if !slices.Contains(args, "--hidden") {
+				showWindow()
+			}
+		})
 		hotkeys.handle("launcher", func() {
 			raise()
 			launcher.summon()
@@ -197,13 +209,18 @@ func main() {
 		hotkeys.handle("todo", func() {
 			raise()
 			launcher.setSummoned()
-			ShowTool.Broadcast("notes")
+			ShowTool.Emit(win, "notes")
 		})
 		// The monitor overlay, on top with the numbers the user picks.
 		hotkeys.handle("overlay", func() { go overlay.Toggle() })
 		// Screenshots, and with the second the selection's text translated.
 		shot.main = win
 		notes.main = win
+		monitor.main = win
+		ai.main = win
+		clips.main = win
+		board.main = win
+		launcher.main = win
 		hotkeys.handle("shot", func() { go shot.start("", false) })
 		hotkeys.handle("shotTranslate", func() { go shot.start("translate", false) })
 		// From a menu, once the menu has faded out of the picture.
@@ -241,7 +258,7 @@ func main() {
 		// The floating ball's menu, made anew with the current labels.
 		showTool := func(id string) {
 			showWindow()
-			ShowTool.Broadcast(id)
+			ShowTool.Emit(win, id)
 		}
 		widget.open = showWindow
 		// A todo's reminder, when clicked, shows the todos; ringing todos
@@ -362,11 +379,15 @@ func main() {
 					widget.remake()
 					overlay.remake()
 					reminder.remake()
+					shot.remake()
+					record.remake()
+					fitMainWindow(win)
 				}
 				s := settings.current()
 				widget.apply(s.Widget)
 				overlay.apply(s.Monitor.Overlay)
 				reminder.place()
+				applyTheme(s.Theme)
 			}
 		}()
 
@@ -406,4 +427,28 @@ func displayLayout() string {
 		fmt.Fprintf(&b, "%dx%d@%g ", d.Bounds.Width, d.Bounds.Height, d.ScaleFactor)
 	}
 	return b.String()
+}
+
+// fitMainWindow keeps the main window's DIP size within the current display's
+// work area after a display or DPI switch (e.g. physical 2520x1680@150% ↔
+// virtual 1920x1080@100%) so it neither overflows the virtual screen nor stays
+// tiny/off-screen when returning to the physical screen.
+func fitMainWindow(win *mygo.Window) {
+	if win == nil || win.IsMaximized() || win.IsFullScreen() || win.IsMinimized() {
+		return
+	}
+	b := win.Bounds()
+	if b.Width <= 0 || b.Height <= 0 {
+		return
+	}
+	wa := mygo.Screen.DisplayNearestPoint(mygo.Point{X: b.X + b.Width/2, Y: b.Y + b.Height/2}).WorkArea
+	if wa.Width <= 0 || wa.Height <= 0 {
+		return
+	}
+	w, h := min(b.Width, wa.Width), min(b.Height, wa.Height)
+	x := min(max(b.X, wa.X), wa.X+wa.Width-w)
+	y := min(max(b.Y, wa.Y), wa.Y+wa.Height-h)
+	if x != b.X || y != b.Y || w != b.Width || h != b.Height {
+		win.SetBounds(mygo.Rectangle{X: x, Y: y, Width: w, Height: h})
+	}
 }

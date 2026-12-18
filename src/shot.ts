@@ -295,6 +295,44 @@ export function showShot(app: HTMLElement, display: number) {
     render();
   };
 
+  const drawTip = () => {
+    if (!frame) return;
+    if (frame.mode === "translate") {
+      const cur = settings.shot.engine || "auto";
+      tip.innerHTML = `框选要翻译的文字 · <span class="sh-tip-eng">${[
+        ["auto", "自动"],
+        ["google", "谷歌"],
+        ["bing", "必应"],
+        ["ai", "AI"],
+      ]
+        .map(([v, n]) => `<button data-eng="${v}" class="${v === cur ? "on" : ""}">${n}</button>`)
+        .join("")}</span> · Esc 取消`;
+      return;
+    }
+    tip.textContent =
+      frame.mode === "ocr"
+        ? "框选要识别的文字 · Esc 取消"
+        : frame.mode === "qr"
+          ? "框选二维码 · Esc 取消"
+          : frame.mode === "edit"
+            ? "框选要编辑的区域 · Esc 取消"
+            : frame.mode === "record"
+              ? "拖动框选要录制的区域，单击录整个屏幕 · Esc 取消"
+              : "拖动框选 · Esc 或右键取消";
+  };
+  tip.addEventListener("pointerdown", (e) => {
+    if ((e.target as HTMLElement).closest(".sh-tip-eng")) e.stopPropagation();
+  });
+  tip.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-eng]");
+    if (!b) return;
+    void save((s) => (s.shot.engine = b.dataset.eng!));
+    drawTip();
+  });
+  onSettings(() => {
+    if (frame && !sel && !busy) drawTip();
+  });
+
   const load = async () => {
     const f = await Shot.frame(display);
     if (!f || f.seq === frame?.seq) return;
@@ -303,18 +341,7 @@ export function showShot(app: HTMLElement, display: number) {
     canvas.width = f.width;
     canvas.height = f.height;
     reset();
-    tip.textContent =
-      f.mode === "translate"
-        ? "框选要翻译的文字 · Esc 取消"
-        : f.mode === "ocr"
-          ? "框选要识别的文字 · Esc 取消"
-          : f.mode === "qr"
-            ? "框选二维码 · Esc 取消"
-            : f.mode === "edit"
-              ? "框选要编辑的区域 · Esc 取消"
-            : f.mode === "record"
-              ? "拖动框选要录制的区域，单击录整个屏幕 · Esc 取消"
-              : "拖动框选 · Esc 或右键取消";
+    drawTip();
     bar.classList.toggle("rec", f.mode === "record");
     img.src = f.url;
     try {
@@ -601,7 +628,7 @@ export function showScroll(app: HTMLElement) {
 
 // panelHeight is the text panel's, under the picture.
 const panelHeight = 200;
-const panelWidth = 420;
+const panelWidth = 480;
 
 export async function showPin(app: HTMLElement, id: string) {
   document.documentElement.classList.add("pin");
@@ -624,10 +651,14 @@ export async function showPin(app: HTMLElement, id: string) {
       <div class="pn-panel" hidden>
         <div class="pn-head">
           <div class="s-seg pn-tabs"><button data-tab="text">原文</button><button data-tab="tr">译文</button></div>
-          <select class="pn-to" title="翻译成">
-            <option value="auto">自动</option><option value="zh">译成中文</option><option value="en">译成英文</option>
+          <select class="pn-engine" title="翻译引擎">
+            <option value="auto">自动</option><option value="google">谷歌</option><option value="bing">必应</option><option value="ai">AI</option>
+          </select>
+          <select class="pn-to" title="翻译语言">
+            <option value="auto">自动语言</option><option value="zh">译成中文</option><option value="en">译成英文</option>
           </select>
           <span class="pn-status muted"></span>
+          <button class="pn-retry" hidden>重试</button>
           <span class="l-spacer"></span>
           <button class="pn-cover" hidden></button>
           <button class="pn-copy primary">复制</button>
@@ -641,9 +672,12 @@ export async function showPin(app: HTMLElement, id: string) {
   const panel = app.querySelector<HTMLElement>(".pn-panel")!;
   const text = app.querySelector<HTMLTextAreaElement>(".pn-text")!;
   const status = app.querySelector<HTMLElement>(".pn-status")!;
+  const retry = app.querySelector<HTMLButtonElement>(".pn-retry")!;
   const cover = app.querySelector<HTMLButtonElement>(".pn-cover")!;
+  const engine = app.querySelector<HTMLSelectElement>(".pn-engine")!;
   const to = app.querySelector<HTMLSelectElement>(".pn-to")!;
   const zoomLabel = app.querySelector<HTMLElement>(".pn-zoom")!;
+  engine.value = settings.shot.engine || "auto";
   to.value = settings.shot.to || "auto";
 
   // A long screenshot starts small enough for its screen.
@@ -652,6 +686,7 @@ export async function showPin(app: HTMLElement, id: string) {
   let ocr: OCRResult | null = null;
   let tr: Translation | null = null;
   let covered = false; // the translation covers the picture
+  let failed = false;
   let run = 0; // the latest translation, so that an older one coming back late is dropped
 
   const layout = () => {
@@ -677,7 +712,8 @@ export async function showPin(app: HTMLElement, id: string) {
   const setTab = (t: "text" | "tr") => {
     tab = t;
     app.querySelectorAll<HTMLElement>(".pn-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-    to.hidden = t !== "tr";
+    engine.hidden = to.hidden = t !== "tr";
+    retry.hidden = t !== "tr" || !failed;
     text.value = t === "tr" ? (tr?.text ?? "") : (ocr?.text ?? "");
     renderCover();
   };
@@ -689,9 +725,15 @@ export async function showPin(app: HTMLElement, id: string) {
     cover.textContent = covered ? "看原图" : "看译文";
   };
 
+  const setStatus = (msg: string, bad = false) => {
+    status.textContent = msg;
+    status.title = msg;
+    status.classList.toggle("pn-bad", bad);
+  };
+
   const recognize = async () => {
     if (ocr) return ocr;
-    status.textContent = "正在识别…";
+    setStatus("正在识别…");
     ocr = await Shot.ocr(id);
     return ocr;
   };
@@ -702,14 +744,15 @@ export async function showPin(app: HTMLElement, id: string) {
     try {
       const r = await recognize();
       if (tab === "text") text.value = r.text;
-      status.textContent = r.lines.length ? `${r.lines.length} 行` : "没有识别到文字";
+      setStatus(r.lines.length ? `${r.lines.length} 行` : "没有识别到文字");
     } catch (e) {
-      status.textContent = errorText(e);
+      setStatus(errorText(e), true);
     }
   };
 
   const doTranslate = async () => {
     showPanel();
+    failed = false;
     setTab("tr");
     const mine = ++run;
     tr = null;
@@ -718,11 +761,11 @@ export async function showPin(app: HTMLElement, id: string) {
     try {
       const r = await recognize();
       if (!r.lines.length) {
-        status.textContent = "没有识别到文字";
+        setStatus("没有识别到文字");
         return;
       }
-      status.textContent = "正在翻译…";
-      const t = await Shot.translate(id, to.value);
+      setStatus("正在翻译…");
+      const t = await Shot.translate(id, to.value, engine.value);
       if (mine !== run) return;
       tr = t;
       covered = t.lines.length > 0;
@@ -730,9 +773,14 @@ export async function showPin(app: HTMLElement, id: string) {
       renderCover();
       drawLines();
       if (tab === "tr") text.value = t.text;
-      status.textContent = `已译成${t.to === "zh" ? "中文" : "英文"}`;
+      const used = { google: "谷歌", bing: "必应", ai: "AI" }[t.engine ?? ""] ?? "";
+      setStatus(`已译成${t.to === "zh" ? "中文" : "英文"}${used ? ` · ${used}` : ""}`);
     } catch (e) {
-      if (mine === run) status.textContent = errorText(e);
+      if (mine === run) {
+        failed = true;
+        retry.hidden = tab !== "tr";
+        setStatus(errorText(e), true);
+      }
     }
   };
 
@@ -791,7 +839,12 @@ export async function showPin(app: HTMLElement, id: string) {
       else setTab(b.dataset.tab as "text" | "tr");
     }),
   );
+  engine.addEventListener("change", () => {
+    void save((s) => (s.shot.engine = engine.value));
+    void doTranslate();
+  });
   to.addEventListener("change", () => void doTranslate());
+  retry.addEventListener("click", () => void doTranslate());
   cover.addEventListener("click", () => {
     covered = !covered;
     renderCover();
@@ -855,6 +908,21 @@ export async function showPin(app: HTMLElement, id: string) {
     showError(e);
   }
   layout();
+  if (info.tr) {
+    ocr = info.ocr ?? null;
+    tr = info.tr;
+    covered = tr.lines.length > 0;
+    showPanel();
+    setTab("tr");
+    drawLines();
+    const used = { google: "谷歌", bing: "必应", ai: "AI" }[tr.engine ?? ""] ?? "";
+    setStatus(`已译成${tr.to === "zh" ? "中文" : "英文"}${used ? ` · ${used}` : ""}`);
+  } else if (info.ocr) {
+    ocr = info.ocr;
+    showPanel();
+    setTab("text");
+    setStatus(ocr.lines.length ? `${ocr.lines.length} 行` : "没有识别到文字");
+  }
   await Shot.pinReady(id);
   if (info.mode === "ocr") void doOCR();
   else if (info.mode === "translate") void doTranslate();

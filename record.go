@@ -321,6 +321,7 @@ func (r *Record) begin(d mygo.Display, sel, rect image.Rectangle, full, restore 
 		DisableMinimize: true,
 		DisableMaximize: true,
 	})
+	markToolWindow("录屏")
 	// Over the region, as for the whole screen, it is still not in the
 	// video.
 	rc.panel.SetContentProtection(true)
@@ -591,6 +592,68 @@ func (r *Record) DragPanel() {
 			}
 		}
 	}()
+}
+
+// remake rebuilds any transparent recording border frame and keeps the
+// recording control panel inside the current display's work area after a
+// resolution/DPI switch.
+func (r *Record) remake() {
+	r.mu.Lock()
+	rc := r.cur
+	r.mu.Unlock()
+	if rc == nil {
+		return
+	}
+	rc.mu.Lock()
+	oldFrame := rc.frame
+	panel := rc.panel
+	rc.mu.Unlock()
+	if oldFrame != nil {
+		fb := oldFrame.Bounds()
+		nf := mygo.NewWindow(mygo.WindowOptions{
+			Title:           "录屏",
+			URL:             "/?longframe&rec",
+			X:               fb.X,
+			Y:               fb.Y,
+			Width:           fb.Width,
+			Height:          fb.Height,
+			MinWidth:        fb.Width,
+			MinHeight:       fb.Height,
+			MaxWidth:        fb.Width,
+			MaxHeight:       fb.Height,
+			Hidden:          true,
+			Frameless:       true,
+			Transparent:     true,
+			AlwaysOnTop:     true,
+			SkipTaskbar:     true,
+			DisableResize:   true,
+			DisableMinimize: true,
+			DisableMaximize: true,
+			DisableShadow:   true,
+		})
+		markToolWindow("录屏")
+		nf.SetIgnoreMouseEvents(true)
+		nf.SetContentProtection(true)
+		rc.mu.Lock()
+		if rc.frame == oldFrame {
+			rc.frame = nf
+			rc.mu.Unlock()
+			oldFrame.Destroy()
+			nf.ShowInactive()
+		} else {
+			rc.mu.Unlock()
+			nf.Destroy()
+		}
+	}
+	if panel != nil {
+		b := panel.Bounds()
+		wa := mygo.Screen.DisplayNearestPoint(mygo.Point{X: b.X + b.Width/2, Y: b.Y + b.Height/2}).WorkArea
+		x := min(max(b.X, wa.X+8), max(wa.X+8, wa.X+wa.Width-b.Width-8))
+		y := min(max(b.Y, wa.Y+8), max(wa.Y+8, wa.Y+wa.Height-b.Height-8))
+		if x != b.X || y != b.Y {
+			panel.SetPosition(x, y)
+		}
+	}
 }
 
 // ---- The saved videos ----

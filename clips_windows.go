@@ -11,6 +11,12 @@ import (
 
 var (
 	getClipboardSequenceNumber  = user32.NewProc("GetClipboardSequenceNumber")
+	addClipboardFormatListener  = user32.NewProc("AddClipboardFormatListener")
+	createWindowExW             = user32.NewProc("CreateWindowExW")
+	defWindowProcW              = user32.NewProc("DefWindowProcW")
+	registerClassExW            = user32.NewProc("RegisterClassExW")
+	getMessageW                 = user32.NewProc("GetMessageW")
+	dispatchMessageW            = user32.NewProc("DispatchMessageW")
 	isClipboardFormatAvailable  = user32.NewProc("IsClipboardFormatAvailable")
 	registerClipboardFormat     = user32.NewProc("RegisterClipboardFormatW")
 	getForegroundWindow         = user32.NewProc("GetForegroundWindow")
@@ -19,6 +25,7 @@ var (
 	getWindowThreadProcessID    = user32.NewProc("GetWindowThreadProcessId")
 	attachThreadInput           = user32.NewProc("AttachThreadInput")
 	getCurrentThreadID          = kernel32.NewProc("GetCurrentThreadId")
+	getModuleHandleW            = kernel32.NewProc("GetModuleHandleW")
 	queryFullProcessImageName   = kernel32.NewProc("QueryFullProcessImageNameW")
 	clipboardPrivateFormatNames = []string{
 		// Password managers mark what they copy so that history tools
@@ -28,6 +35,87 @@ var (
 		"CanIncludeInClipboardHistory",
 	}
 )
+
+// listenClipboard registers a message-only Win32 window with
+// AddClipboardFormatListener so WM_CLIPBOARDUPDATE wakes watch() immediately
+// with zero idle polling (falling back to a slow ticker only if registration
+// ever fails).
+func listenClipboard() <-chan struct{} {
+	ch := make(chan struct{}, 1)
+	notify := func() {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+
+		const (
+			wmClipboardUpdate = 0x031D
+			hwndMessage       = ^uintptr(3 - 1) // HWND_MESSAGE = (HWND)-3
+		)
+		type wndClassEx struct {
+			size       uint32
+			style      uint32
+			wndProc    uintptr
+			clsExtra   int32
+			wndExtra   int32
+			instance   uintptr
+			icon       uintptr
+			cursor     uintptr
+			background uintptr
+			menuName   *uint16
+			className  *uint16
+			iconSm     uintptr
+		}
+		type winMsg struct {
+			hwnd    uintptr
+			message uint32
+			wParam  uintptr
+			lParam  uintptr
+			time    uint32
+			pt      struct{ x, y int32 }
+		}
+
+		hInst, _, _ := getModuleHandleW.Call(0)
+		clsName, _ := syscall.UTF16PtrFromString("ToolboxClipListener")
+		proc := syscall.NewCallback(func(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
+			if msg == wmClipboardUpdate {
+				notify()
+				return 0
+			}
+			r, _, _ := defWindowProcW.Call(hwnd, uintptr(msg), wp, lp)
+			return r
+		})
+		wc := wndClassEx{
+			size:      uint32(unsafe.Sizeof(wndClassEx{})),
+			wndProc:   proc,
+			instance:  hInst,
+			className: clsName,
+		}
+		registerClassExW.Call(uintptr(unsafe.Pointer(&wc)))
+		hwnd, _, _ := createWindowExW.Call(0, uintptr(unsafe.Pointer(clsName)), 0, 0, 0, 0, 0, 0, hwndMessage, 0, hInst, 0)
+		if hwnd != 0 {
+			if ok, _, _ := addClipboardFormatListener.Call(hwnd); ok != 0 {
+				var m winMsg
+				for {
+					r, _, _ := getMessageW.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
+					if int32(r) <= 0 {
+						break
+					}
+					dispatchMessageW.Call(uintptr(unsafe.Pointer(&m)))
+				}
+				return
+			}
+		}
+		for range time.Tick(500 * time.Millisecond) {
+			notify()
+		}
+	}()
+	return ch
+}
 
 // clipboardSeq changes whenever the clipboard does.
 func clipboardSeq() uint32 {

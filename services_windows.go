@@ -6,13 +6,12 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"syscall"
 	"time"
 	"unsafe"
 )
 
 var (
-	iphlpapi        = syscall.NewLazyDLL("iphlpapi.dll")
+	iphlpapi        = systemDLL("iphlpapi.dll")
 	icmpCreateFile  = iphlpapi.NewProc("IcmpCreateFile")
 	icmpCloseHandle = iphlpapi.NewProc("IcmpCloseHandle")
 	icmpSendEcho    = iphlpapi.NewProc("IcmpSendEcho")

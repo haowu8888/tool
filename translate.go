@@ -26,23 +26,33 @@ const browserUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 
 var translateClient = &http.Client{Timeout: 20 * time.Second}
 
 // machineTranslate translates text into zh or en with the engine: google,
-// bing, or auto for Google and then Bing.
-func machineTranslate(ctx context.Context, engine, text, to string) (string, error) {
+// bing, or auto for Google and then Bing. It returns the translation and
+// which engine answered.
+func machineTranslate(ctx context.Context, engine, text, to string) (string, string, error) {
 	switch engine {
 	case "google":
-		return googleTranslate(ctx, text, to)
+		out, err := googleTranslate(ctx, text, to)
+		return out, "google", err
 	case "bing":
-		return bingTranslate(ctx, text, to)
+		out, err := bingTranslate(ctx, text, to)
+		return out, "bing", err
 	}
-	out, err := googleTranslate(ctx, text, to)
+	// In auto mode, cap Google at 8s so an unreachable Google falls back to
+	// Bing promptly instead of stalling 20s.
+	gctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	out, err := googleTranslate(gctx, text, to)
+	cancel()
 	if err == nil {
-		return out, nil
+		return out, "google", nil
+	}
+	if ctx.Err() != nil {
+		return "", "", ctx.Err()
 	}
 	out, err2 := bingTranslate(ctx, text, to)
 	if err2 != nil {
-		return "", fmt.Errorf("谷歌翻译：%v；必应翻译：%v", err, err2)
+		return "", "", fmt.Errorf("谷歌翻译：%v；必应翻译：%v", err, err2)
 	}
-	return out, nil
+	return out, "bing", nil
 }
 
 func googleTranslate(ctx context.Context, text, to string) (string, error) {
@@ -94,7 +104,7 @@ var bing struct {
 
 var (
 	bingIG    = regexp.MustCompile(`IG:"([0-9A-Fa-f]+)"`)
-	bingIID   = regexp.MustCompile(`data-iid="(translator\.\d+)"`)
+	bingIID   = regexp.MustCompile(`data-iid="(translator\.[0-9.]+)"`)
 	bingAbuse = regexp.MustCompile(`params_AbusePreventionHelper\s*=\s*\[(\d+),"([^"]+)",(\d+)\]`)
 )
 
@@ -110,6 +120,8 @@ func bingSession(ctx context.Context, fresh bool) error {
 		return err
 	}
 	req.Header.Set("User-Agent", browserUA)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
 	res, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("连不上：%w", err)

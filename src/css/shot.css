@@ -86,6 +86,34 @@ html.shot #app {
   transform: translateX(-50%);
   padding: 6px 14px;
   font-size: 13px;
+  white-space: nowrap;
+}
+
+.sh-tip-eng {
+  display: inline-flex;
+  gap: 3px;
+  margin: 0 2px;
+  vertical-align: 1px;
+  pointer-events: auto;
+}
+
+.sh-tip-eng button {
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.14);
+  color: #e5e7eb;
+  font: 12px/1.5 system-ui, "Microsoft YaHei", sans-serif;
+  cursor: pointer;
+}
+
+.sh-tip-eng button:hover {
+  background: rgb(255 255 255 / 0.25);
+}
+
+.sh-tip-eng button.on {
+  background: #3b82f6;
+  color: #fff;
 }
 
 .sh-bar {
@@ -467,14 +495,20 @@ html.pin #app {
   gap: 6px;
 }
 
+.pn-head [hidden] {
+  display: none;
+}
+
 .pn-head > button,
 .pn-head select {
+  flex: none;
   padding: 4px 10px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--card);
   color: inherit;
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -482,6 +516,10 @@ html.pin #app {
   border-color: var(--accent);
   background: var(--accent);
   color: #fff;
+}
+
+.pn-tabs {
+  flex: none;
 }
 
 .pn-tabs button {
@@ -493,6 +531,10 @@ html.pin #app {
   font-size: 12px;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.pn-status.pn-bad {
+  color: #ef4444;
 }
 
 .pn-text {

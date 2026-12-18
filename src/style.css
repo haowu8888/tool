@@ -4347,6 +4347,7 @@ a.fl-out-v:hover {
 }
 
 .dv-bar button,
+.dv-c-row button,
 .dv-acts button:not(.primary),
 .dv-now button,
 .dv-conv button,
@@ -4367,6 +4368,7 @@ a.fl-out-v:hover {
 }
 
 .dv-bar button:not(.primary):hover,
+.dv-c-row button:hover,
 .dv-acts button:not(.primary):hover,
 .dv-now button:hover,
 .dv-conv button:hover,
@@ -5120,6 +5122,73 @@ a.fl-out-v:hover {
 
 .dv-count {
   font-size: 12px;
+}
+
+/* 开发工具 · 加密解密 */
+.dv-c-kinds {
+  flex-wrap: wrap;
+  width: fit-content;
+  margin-bottom: 10px;
+}
+
+.dv-c-pane [hidden] {
+  display: none;
+}
+
+.dv-c-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 8px;
+}
+
+.dv-c-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.dv-c-lbl {
+  width: 44px;
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dv-c-in {
+  flex: 1 1 180px;
+  min-width: 140px;
+  padding: 5px 10px;
+  font: 12.5px/1.4 Consolas, "Cascadia Mono", "Microsoft YaHei", monospace;
+}
+
+.dv-c-len {
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dv-text.dv-c-area {
+  height: 250px;
+}
+
+.dv-text.dv-c-rsa-area {
+  height: 185px;
+}
+
+.dv-rsa-top {
+  flex-wrap: wrap;
+}
+
+.dv-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--line);
 }
 
 @media (max-width: 760px) {

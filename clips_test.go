@@ -27,6 +27,10 @@ func TestClipsSourceAndNoBackup(t *testing.T) {
 	if e := c.items[0]; len(c.items) != 2 || e.Source != "word" {
 		t.Fatalf("copied again in another app: %+v", c.items)
 	}
+	c.Flush()
+	if b, _ := os.ReadFile(filepath.Join(dir, "clipboard.json")); len(b) < 10 {
+		t.Fatalf("flush did not write clipboard.json: %q", b)
+	}
 	c.Clear()
 	for _, name := range []string{"clipboard.json.bak", "clipboard.json.broken"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {

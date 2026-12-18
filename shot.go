@@ -98,10 +98,12 @@ type PinInfo struct {
 	Height int    `json:"height"`
 	// MaxWidth and MaxHeight are its display's work area, which the
 	// window with its text panel should fit.
-	MaxWidth  int    `json:"maxWidth"`
-	MaxHeight int    `json:"maxHeight"`
-	Mode      string `json:"mode"` // ocr or translate to do at once
-	Pad       int    `json:"pad"`
+	MaxWidth  int          `json:"maxWidth"`
+	MaxHeight int          `json:"maxHeight"`
+	Mode      string       `json:"mode"` // ocr or translate to do at once
+	Pad       int          `json:"pad"`
+	OCR       *OCRResult   `json:"ocr,omitempty"`
+	Tr        *Translation `json:"tr,omitempty"`
 }
 
 // OCRLine is a line of recognized text and where it is, in the picture's
@@ -126,9 +128,10 @@ type OCRResult struct {
 // Translation is a picture's text translated, a line for every
 // recognized line; Lines is empty when the AI did not keep to them.
 type Translation struct {
-	To    string   `json:"to"` // zh or en
-	Text  string   `json:"text"`
-	Lines []string `json:"lines"`
+	To     string   `json:"to"`               // zh or en
+	Engine string   `json:"engine,omitempty"` // google, bing or ai
+	Text   string   `json:"text"`
+	Lines  []string `json:"lines"`
 }
 
 // Shot takes screenshots: a window over every display shows its picture
@@ -140,7 +143,8 @@ type Shot struct {
 	active bool
 	mode   string
 	frames map[int64]*shotFrame   // display → its screenshot, while selecting
-	wins   map[int64]*mygo.Window // display → its selection window, kept hidden
+	wins   map[int64]*mygo.Window // display → its selection window, kept hidden briefly
+	idleT  *time.Timer            // destroys hidden selection windows after a few idle minutes
 	pins   map[string]*shotPin
 	// restore shows the toolbox again, which a capture from its page hid.
 	restore bool
@@ -170,6 +174,7 @@ type shotPin struct {
 	maxH   int
 	mode   string
 	ocr    *OCRResult
+	tr     *Translation
 	cancel context.CancelFunc // a translation going on
 }
 
@@ -232,6 +237,10 @@ func (s *Shot) start(mode string, fromPage bool) {
 	if s.active || s.scroll != nil {
 		s.mu.Unlock()
 		return
+	}
+	if s.idleT != nil {
+		s.idleT.Stop()
+		s.idleT = nil
 	}
 	s.active = true
 	s.seq++
@@ -296,6 +305,7 @@ func (s *Shot) start(mode string, fromPage bool) {
 			DisableShadow:   true,
 			BackgroundColor: "#000000",
 		})
+		markToolWindow("截图")
 		// Alt+F4 cancels, and the window stays for the next time.
 		win.OnClose(func(e *mygo.CloseEvent) {
 			if appQuitting.Load() {
@@ -306,8 +316,14 @@ func (s *Shot) start(mode string, fromPage bool) {
 		})
 		s.wins[id] = win
 	}
+	wins := make([]*mygo.Window, 0, len(s.wins))
+	for _, w := range s.wins {
+		wins = append(wins, w)
+	}
 	s.mu.Unlock()
-	ShotCaptured.Broadcast(seq)
+	for _, w := range wins {
+		ShotCaptured.Emit(w, seq)
+	}
 }
 
 // Frame returns a display's screenshot to select from, or nil.
@@ -359,15 +375,38 @@ func (s *Shot) end() {
 	}
 	restore := s.restore
 	s.active, s.frames, s.restore = false, nil, false
+	if s.idleT != nil {
+		s.idleT.Stop()
+	}
+	s.idleT = time.AfterFunc(3*time.Minute, s.dropIdleSelectionWindows)
 	s.mu.Unlock()
 	for _, w := range wins {
 		w.Hide()
+		ShotEnded.Emit(w, 0)
 	}
-	ShotEnded.Broadcast(0)
 	freeSoon()
 	if restore && s.main != nil {
 		s.main.Show()
 	}
+}
+
+func (s *Shot) dropIdleSelectionWindows() {
+	s.mu.Lock()
+	if s.active || len(s.wins) == 0 {
+		s.mu.Unlock()
+		return
+	}
+	wins := make([]*mygo.Window, 0, len(s.wins))
+	for _, w := range s.wins {
+		wins = append(wins, w)
+	}
+	s.wins = nil
+	s.idleT = nil
+	s.mu.Unlock()
+	for _, w := range wins {
+		w.Destroy()
+	}
+	freeSoon()
 }
 
 // freeSoon gives the memory the screenshots took back to Windows once
@@ -604,11 +643,17 @@ func (s *Shot) pin(img *image.RGBA, at, work mygo.Rectangle, mode string) error 
 	s.pins[id] = p
 	s.mu.Unlock()
 	w, h := at.Width+2*pinPad, at.Height+2*pinPad
-	p.win = mygo.NewWindow(mygo.WindowOptions{
+	p.win = s.newPinWindow(id, at.X-pinPad, at.Y-pinPad, w, h)
+	return nil
+}
+
+func (s *Shot) newPinWindow(id string, x, y, w, h int) *mygo.Window {
+	var win *mygo.Window
+	win = mygo.NewWindow(mygo.WindowOptions{
 		Title:           "贴图",
 		URL:             "/?pin=" + id,
-		X:               at.X - pinPad,
-		Y:               at.Y - pinPad,
+		X:               x,
+		Y:               y,
 		Width:           w,
 		Height:          h,
 		MinWidth:        w,
@@ -623,18 +668,9 @@ func (s *Shot) pin(img *image.RGBA, at, work mygo.Rectangle, mode string) error 
 		DisableMaximize: true,
 		DisableShadow:   true,
 	})
-	p.win.OnClose(func(*mygo.CloseEvent) { s.dropPin(id) })
-	return nil
-}
-
-func (s *Shot) getPin(id string) (*shotPin, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	p := s.pins[id]
-	if p == nil {
-		return nil, errors.New("贴图已经关了")
-	}
-	return p, nil
+	markToolWindow("贴图")
+	win.OnClose(func(*mygo.CloseEvent) { s.dropPinWindow(id, win) })
+	return win
 }
 
 // Pin returns a pinned picture for its page.
@@ -643,7 +679,20 @@ func (s *Shot) Pin(id string) (PinInfo, error) {
 	if err != nil {
 		return PinInfo{}, err
 	}
-	return PinInfo{URL: shotURL + "pin/" + id + ".png", Width: p.w, Height: p.h, MaxWidth: p.maxW, MaxHeight: p.maxH, Mode: p.mode, Pad: pinPad}, nil
+	s.mu.Lock()
+	info := PinInfo{
+		URL:       shotURL + "pin/" + id + ".png",
+		Width:     p.w,
+		Height:    p.h,
+		MaxWidth:  p.maxW,
+		MaxHeight: p.maxH,
+		Mode:      p.mode,
+		Pad:       pinPad,
+		OCR:       p.ocr,
+		Tr:        p.tr,
+	}
+	s.mu.Unlock()
+	return info, nil
 }
 
 // PinReady shows a pinned picture once its page shows it.
@@ -717,14 +766,63 @@ func (s *Shot) CloseAllPins() {
 	}
 }
 
-func (s *Shot) dropPin(id string) {
+func (s *Shot) getPin(id string) (*shotPin, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if p := s.pins[id]; p != nil {
+	p := s.pins[id]
+	if p == nil {
+		return nil, errors.New("贴图已经关了")
+	}
+	return p, nil
+}
+
+func (s *Shot) dropPinWindow(id string, win *mygo.Window) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p := s.pins[id]; p != nil && p.win == win {
 		if p.cancel != nil {
 			p.cancel()
 		}
 		delete(s.pins, id)
+	}
+}
+
+// remake rebuilds idle selection windows and open pinned pictures after a
+// display resolution/DPI change so transparent windows never keep a black
+// backdrop box and stay inside the new work area.
+func (s *Shot) remake() {
+	s.dropIdleSelectionWindows()
+	type item struct {
+		id  string
+		pin *shotPin
+		old *mygo.Window
+		b   mygo.Rectangle
+	}
+	s.mu.Lock()
+	var list []item
+	for id, p := range s.pins {
+		if p.win != nil {
+			list = append(list, item{id: id, pin: p, old: p.win, b: p.win.Bounds()})
+		}
+	}
+	s.mu.Unlock()
+	for _, it := range list {
+		wa := mygo.Screen.DisplayNearestPoint(mygo.Point{X: it.b.X + it.b.Width/2, Y: it.b.Y + it.b.Height/2}).WorkArea
+		x := min(max(it.b.X, wa.X-pinPad), wa.X+wa.Width-it.b.Width+pinPad)
+		y := min(max(it.b.Y, wa.Y-pinPad), wa.Y+wa.Height-it.b.Height+pinPad)
+		s.mu.Lock()
+		if s.pins[it.id] != it.pin {
+			s.mu.Unlock()
+			continue
+		}
+		it.pin.maxW, it.pin.maxH = wa.Width, wa.Height
+		if it.pin.tr != nil || it.pin.ocr != nil {
+			it.pin.mode = ""
+		}
+		nw := s.newPinWindow(it.id, x, y, max(it.b.Width, 24), max(it.b.Height, 24))
+		it.pin.win = nw
+		s.mu.Unlock()
+		it.old.Destroy()
 	}
 }
 
@@ -735,7 +833,11 @@ func (s *Shot) PinMenu(id string) {
 		return
 	}
 	act := func(action string) func(*mygo.MenuItem, *mygo.Window) {
-		return func(*mygo.MenuItem, *mygo.Window) { PinAction.Broadcast(PinActionEvent{ID: id, Action: action}) }
+		return func(*mygo.MenuItem, *mygo.Window) {
+			if cur, err := s.getPin(id); err == nil && cur.win != nil {
+				PinAction.Emit(cur.win, PinActionEvent{ID: id, Action: action})
+			}
+		}
 	}
 	mygo.NewMenu([]*mygo.MenuItem{
 		{Label: "识别文字", Click: act("ocr")},
@@ -884,10 +986,9 @@ func abs(n int) int {
 func hexColor(r, g, b int) string { return fmt.Sprintf("#%02x%02x%02x", r, g, b) }
 
 // Translate translates a pinned picture's text, a line for a line so
-// that it can cover the picture's, with the engine of the settings: free
-// machine translation, or the AI service. To is zh, en, or auto as the
-// settings say.
-func (s *Shot) Translate(id, to string) (Translation, error) {
+// that it can cover the picture's, with the given engine (or settings'
+// engine when empty): auto, google, bing or ai. To is zh, en, or auto.
+func (s *Shot) Translate(id, to, engine string) (Translation, error) {
 	res, err := s.OCR(id)
 	if err != nil {
 		return Translation{}, err
@@ -905,6 +1006,9 @@ func (s *Shot) Translate(id, to string) (Translation, error) {
 			to = "en"
 		}
 	}
+	if engine == "" {
+		engine = cfg.Shot.Engine
+	}
 	texts := make([]string, len(res.Lines))
 	for i, l := range res.Lines {
 		texts[i] = l.Text
@@ -919,11 +1023,12 @@ func (s *Shot) Translate(id, to string) (Translation, error) {
 		p.cancel = cancel
 		s.mu.Unlock()
 	}
-	var text string
-	if cfg.Shot.Engine == "ai" {
+	var text, used string
+	if engine == "ai" {
 		text, err = translateAI(ctx, cfg.Shot.AI, texts, to)
+		used = "ai"
 	} else {
-		text, err = machineTranslate(ctx, cfg.Shot.Engine, strings.Join(texts, "\n"), to)
+		text, used, err = machineTranslate(ctx, engine, strings.Join(texts, "\n"), to)
 	}
 	if errors.Is(err, context.Canceled) {
 		return Translation{}, errors.New("已取消")
@@ -931,7 +1036,7 @@ func (s *Shot) Translate(id, to string) (Translation, error) {
 	if err != nil {
 		return Translation{}, err
 	}
-	out := Translation{To: to, Text: strings.TrimSpace(text), Lines: []string{}}
+	out := Translation{To: to, Engine: used, Text: strings.TrimSpace(text), Lines: []string{}}
 	lines := strings.Split(strings.ReplaceAll(out.Text, "\r", ""), "\n")
 	if len(lines) == len(texts) {
 		for i := range lines {
@@ -941,6 +1046,12 @@ func (s *Shot) Translate(id, to string) (Translation, error) {
 		out.Text = strings.Join(lines, "\n")
 	}
 	// Not a line for a line: the text alone, without covering the picture.
+	if p, err := s.getPin(id); err == nil {
+		s.mu.Lock()
+		cp := out
+		p.tr = &cp
+		s.mu.Unlock()
+	}
 	return out, nil
 }
 

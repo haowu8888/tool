@@ -143,6 +143,7 @@ func (s *Shot) Scroll(display int64, r ShotRect) error {
 		DisableMinimize: true,
 		DisableMaximize: true,
 	})
+	markToolWindow("长截图")
 	panel.SetContentProtection(true)
 
 	rect := sel.Add(mon.Min)
