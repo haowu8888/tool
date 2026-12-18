@@ -21,12 +21,23 @@ stages:
         steps:
           - name: 拉取代码
             run: |
-              # 构建节点直连 GitHub 常断：先直连取提交号（请求很小），再经加速地址下载，核对提交号一致才构建，防止代理篡改代码
-              for i in 1 2 3 4 5; do
-                WANT="$(timeout 60 git ls-remote "$REPO" "refs/heads/$BRANCH" | cut -f1)" && [ -n "$WANT" ] && break
-                [ "$i" = 5 ] && { echo "无法从 GitHub 获取 $BRANCH 的提交号"; exit 1; }
-                sleep 5
-              done
+              # 支持触发时直接传入目标提交（FLOW_GIT_COMMIT），避免构建节点直连 GitHub 超时；未传时先直连取提交号，直连完全不通时要求两个独立加速源提交号一致才采用
+              WANT="${FLOW_GIT_COMMIT:-}"
+              if [ -z "$WANT" ]; then
+                for i in 1 2 3; do
+                  WANT="$(timeout 30 git ls-remote "$REPO" "refs/heads/$BRANCH" 2>/dev/null | cut -f1)" && [ -n "$WANT" ] && break
+                  sleep 3
+                done
+              fi
+              if [ -z "$WANT" ]; then
+                A="$(timeout 30 git ls-remote "https://ghfast.top/$REPO" "refs/heads/$BRANCH" 2>/dev/null | cut -f1)" || true
+                B="$(timeout 30 git ls-remote "https://gh-proxy.com/$REPO" "refs/heads/$BRANCH" 2>/dev/null | cut -f1)" || true
+                if [ -n "$A" ] && [ "$A" = "$B" ]; then
+                  WANT="$A"
+                else
+                  echo "无法从 GitHub 获取 $BRANCH 的提交号"; exit 1
+                fi
+              fi
               echo "目标提交 $WANT"
               git init -q src
               for url in "https://ghfast.top/$REPO" "https://gh-proxy.com/$REPO" "$REPO"; do
