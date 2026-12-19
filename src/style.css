@@ -1443,57 +1443,80 @@ label.s-row {
 }
 
 .n-notes {
+  position: relative;
   flex: 1;
-  min-height: 320px;
+  min-height: 260px;
   display: flex;
-  margin-top: 16px;
+  margin-top: 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--card);
   overflow: hidden;
 }
 
 .n-side {
   flex: none;
-  width: 240px;
+  width: 196px;
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 35%, var(--card));
+}
+
+.n-notes.side-off .n-side {
+  display: none;
+}
+
+.n-backdrop {
+  display: none;
 }
 
 .n-side .l-row {
-  padding: 10px;
+  padding: 8px;
+  gap: 6px;
   border-bottom: 1px solid var(--line);
 }
 
 .n-side .l-search {
   min-width: 0;
-  padding: 6px 10px;
+  padding: 5px 8px;
+  font-size: 12.5px;
   background: var(--bg);
 }
 
 .n-side .primary {
-  padding: 6px 12px;
+  padding: 5px 10px;
+  font-size: 12.5px;
   white-space: nowrap;
+}
+
+.n-side-meta {
+  padding: 5px 10px 3px;
+  font-size: 11.5px;
 }
 
 .n-list {
   flex: 1;
   overflow: auto;
-  padding: 6px;
+  padding: 4px 6px 6px;
 }
 
 .n-item {
+  box-sizing: border-box;
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 8px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
   background: none;
   text-align: left;
   cursor: pointer;
+}
+
+.n-item + .n-item {
+  margin-top: 2px;
 }
 
 .n-item:hover {
@@ -1502,6 +1525,54 @@ label.s-row {
 
 .n-item.active {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.n-item-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.n-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.n-item-acts {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.n-item:hover .n-item-acts,
+.n-item:focus-within .n-item-acts {
+  display: inline-flex;
+}
+
+.n-ia {
+  padding: 1px 5px;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.n-ia:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+.n-ia.danger:hover {
+  background: color-mix(in srgb, #ef4444 18%, transparent);
+  color: #ef4444;
 }
 
 .n-title,
@@ -1511,21 +1582,25 @@ label.s-row {
   white-space: nowrap;
 }
 
-.n-title {
-  font-weight: 600;
-  font-size: 14px;
+.n-title mark,
+.n-meta mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  color: inherit;
 }
 
 .n-meta {
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .n-none {
-  padding: 8px 10px;
-  font-size: 13px;
+  padding: 10px 8px;
+  font-size: 12.5px;
 }
 
 .n-editor {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -1536,26 +1611,107 @@ label.s-row {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 8px 10px 8px 16px;
+  padding: 6px 8px;
   border-bottom: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .n-bar button {
-  padding: 4px 10px;
+  padding: 3px 8px;
   border: 0;
   border-radius: 6px;
   background: none;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 12.5px;
+  white-space: nowrap;
 }
 
-.n-bar button:hover {
+.n-bar button.primary {
+  padding: 4px 10px;
+  background: var(--accent);
+  color: #fff;
+}
+
+.n-bar button:not(.primary):hover {
   background: color-mix(in srgb, var(--muted) 12%, transparent);
 }
 
-.n-editor {
-  position: relative;
+.n-side-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px !important;
+  color: var(--muted);
+}
+
+.n-side-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.n-side-btn:hover {
+  color: var(--fg);
+}
+
+.n-status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 顶部轻量常驻格式条：鼠标点选常用格式/列表/图片/AI，不挡视线 */
+.n-fmt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 28%, var(--card));
+}
+
+.n-fmt button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.n-fmt button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.n-fmt button:hover {
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  color: var(--fg);
+}
+
+.n-fmt button.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+.n-fmt .e-sep {
+  flex: none;
+  width: 1px;
+  height: 13px;
+  margin: 0 2px;
+  background: var(--line);
+}
+
+.n-fmt-slash {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
 }
 
 /* 笔记编辑器：仿 Outline */
@@ -1567,13 +1723,13 @@ label.s-row {
 
 .n-doc .ProseMirror {
   box-sizing: border-box;
-  max-width: 760px;
+  max-width: 720px;
   min-height: 100%;
   margin: 0 auto;
-  padding: 24px 36px 160px;
+  padding: 16px 22px 72px;
   outline: none;
-  font-size: 15.5px;
-  line-height: 1.7;
+  font-size: 14.5px;
+  line-height: 1.68;
   word-break: break-word;
 }
 
@@ -2010,17 +2166,34 @@ label.s-row {
   border: 0;
 }
 
-/* 窄窗口：笔记列表在上，编辑区在下 */
-@media (max-width: 760px) {
-  .n-notes {
-    flex-direction: column;
+/* 窄面板下笔记目录改为左侧抽屉覆盖，避免把写作区压成上下两截 */
+@container panel (max-width: 580px) {
+  .n-notes:not(.side-off) .n-side {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 4;
+    width: min(220px, 78%);
+    background: var(--card-solid);
+    box-shadow: 8px 0 24px rgb(0 0 0 / 0.28);
   }
 
+  .n-notes:not(.side-off) .n-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: rgb(0 0 0 / 0.3);
+  }
+}
+
+@container panel (min-width: 900px) {
   .n-side {
-    width: auto;
-    max-height: 40%;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+    width: 230px;
+  }
+
+  .n-doc .ProseMirror {
+    padding: 22px 32px 96px;
+    font-size: 15px;
   }
 }
 

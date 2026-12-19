@@ -738,6 +738,87 @@ export interface NoteEditor {
   destroy(): void;
 }
 
+// FormatToolbar sits cleanly above the document so common formatting, lists,
+// media, slash commands and AI writing are one click away without memorizing
+// shortcuts.
+class FormatToolbar {
+  el = document.createElement("div");
+
+  constructor(
+    private editor: Editor,
+    private ai: AIWriting,
+  ) {
+    this.el.className = "n-fmt";
+    this.el.addEventListener("mousedown", (e) => e.preventDefault());
+    this.el.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-fmt]");
+      if (btn) this.run(btn.dataset.fmt!);
+    });
+    editor.on("selectionUpdate", this.draw);
+    editor.on("transaction", this.draw);
+    this.draw();
+  }
+
+  destroy() {
+    this.editor.off("selectionUpdate", this.draw);
+    this.editor.off("transaction", this.draw);
+    this.el.remove();
+  }
+
+  private draw = () => {
+    const e = this.editor;
+    const b = (cmd: string, html: string, title: string, active = false) =>
+      `<button type="button" data-fmt="${cmd}" title="${title}" class="${active ? "on" : ""}">${html}</button>`;
+    this.el.innerHTML = [
+      b("h1", "H1", "主标题 Ctrl+Shift+1", e.isActive("heading", { level: 1 })),
+      b("h2", "H2", "次标题 Ctrl+Shift+2", e.isActive("heading", { level: 2 })),
+      b("h3", "H3", "小标题 Ctrl+Shift+3", e.isActive("heading", { level: 3 })),
+      `<span class="e-sep"></span>`,
+      b("bold", icon.bold, "粗体 Ctrl+B", e.isActive("bold")),
+      b("italic", icon.italic, "斜体 Ctrl+I", e.isActive("italic")),
+      b("strike", icon.strike, "删除线 Ctrl+Shift+S", e.isActive("strike")),
+      b("highlight", icon.highlight, "高亮 Ctrl+H", e.isActive("highlight")),
+      b("code", icon.code, "行内代码 Ctrl+E", e.isActive("code")),
+      `<span class="e-sep"></span>`,
+      b("task", icon.task, "任务列表 Ctrl+Shift+7", e.isActive("taskList")),
+      b("bullet", icon.bullet, "无序列表 Ctrl+Shift+8", e.isActive("bulletList")),
+      b("ordered", icon.ordered, "有序列表 Ctrl+Shift+9", e.isActive("orderedList")),
+      b("quote", icon.quote, "引用 Ctrl+]", e.isActive("blockquote")),
+      b("codeBlock", icon.codeBlock, "代码块 Ctrl+Shift+C", e.isActive("codeBlock")),
+      `<span class="e-sep"></span>`,
+      b("image", icon.image, "插入图片"),
+      b("table", icon.table, "插入表格"),
+      b("slash", `<span class="n-fmt-slash">/</span>`, "插入更多块（输入 /）"),
+      b("ai", icon.sparkle, "AI 写作"),
+    ].join("");
+  };
+
+  private run(cmd: string) {
+    const c = this.editor.chain().focus();
+    const actions: Record<string, () => unknown> = {
+      h1: () => c.toggleHeading({ level: 1 }).run(),
+      h2: () => c.toggleHeading({ level: 2 }).run(),
+      h3: () => c.toggleHeading({ level: 3 }).run(),
+      bold: () => c.toggleBold().run(),
+      italic: () => c.toggleItalic().run(),
+      strike: () => c.toggleStrike().run(),
+      highlight: () => c.toggleHighlight().run(),
+      code: () => c.toggleCode().run(),
+      task: () => c.toggleTaskList().run(),
+      bullet: () => c.toggleBulletList().run(),
+      ordered: () => c.toggleOrderedList().run(),
+      quote: () => c.toggleBlockquote().run(),
+      codeBlock: () => c.toggleCodeBlock().run(),
+      image: () => void pickAndInsert(this.editor, "image"),
+      table: () => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+      slash: () => c.insertContent("/").run(),
+      ai: () => this.ai.start("custom"),
+    };
+    actions[cmd]?.();
+    this.draw();
+  }
+}
+
 // createEditor makes an editor in el with an HTML document. onChange gets
 // the document after each change; title gives the note's for the AI.
 export function createEditor(el: HTMLElement, html: string, onChange: (html: string, text: string) => void, title: () => string): NoteEditor {
@@ -804,6 +885,8 @@ export function createEditor(el: HTMLElement, html: string, onChange: (html: str
     onUpdate: ({ editor }) => onChange(editor.isEmpty ? "" : editor.getHTML(), editor.getText()),
   });
   ai.editor = editor;
+  const formatBar = new FormatToolbar(editor, ai);
+  el.parentElement?.insertBefore(formatBar.el, el);
   const toolbar = new SelectionToolbar(editor, ai);
   const tableBar = new TableToolbar(editor);
   return {
@@ -812,6 +895,7 @@ export function createEditor(el: HTMLElement, html: string, onChange: (html: str
     insertFiles: (files: NoteFile[]) => insertFiles(editor, files),
     destroy() {
       ai.close();
+      formatBar.destroy();
       toolbar.destroy();
       tableBar.destroy();
       editor.destroy();

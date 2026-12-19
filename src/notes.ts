@@ -22,6 +22,22 @@ let addImages: string[] = []; // the new todo's pictures
 let editImages: ((urls: string[]) => void) | null = null; // the edit dialog's, while open
 let noteID = ""; // the note in the editor
 let noteQuery = "";
+const sideKey = "notes-side-collapsed";
+let sideCollapsed = (() => {
+  try {
+    return localStorage.getItem(sideKey) === "true";
+  } catch {
+    return false;
+  }
+})();
+
+function setSideCollapsed(v: boolean) {
+  sideCollapsed = v;
+  try {
+    localStorage.setItem(sideKey, String(v));
+  } catch {}
+  panel?.querySelector<HTMLElement>(".n-notes")?.classList.toggle("side-off", v);
+}
 
 export const notesTool = {
   id: "notes",
@@ -107,11 +123,13 @@ function renderView() {
     renderTodos();
   } else {
     box.innerHTML = `
-      <div class="n-notes">
+      <div class="n-notes${sideCollapsed ? " side-off" : ""}">
         <aside class="n-side">
-          <div class="l-row"><input class="l-search" type="search" placeholder="搜索笔记" /><button class="primary" id="n-new" title="Ctrl+N">新建</button></div>
+          <div class="l-row"><input class="l-search" type="search" placeholder="搜索笔记" /><button class="primary" id="n-new" title="新建笔记 (Ctrl+N)">新建</button></div>
+          <div class="n-side-meta muted"></div>
           <div class="n-list"></div>
         </aside>
+        <div class="n-backdrop"></div>
         <section class="n-editor"></section>
       </div>`;
     const search = box.querySelector<HTMLInputElement>(".l-search")!;
@@ -120,7 +138,25 @@ function renderView() {
       noteQuery = search.value;
       renderNoteList();
     });
+    search.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && search.value) {
+        e.stopPropagation();
+        search.value = noteQuery = "";
+        renderNoteList();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const list = sortedNotes();
+        if (!list.length) return;
+        e.preventDefault();
+        const cur = list.findIndex((n) => n.id === noteID);
+        const next = list[(cur + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]!;
+        void openNote(next.id);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        ed?.editor.commands.focus();
+      }
+    });
     box.querySelector("#n-new")!.addEventListener("click", () => void newNote());
+    box.querySelector(".n-backdrop")!.addEventListener("click", () => setSideCollapsed(true));
     renderNotes();
   }
   renderCount();
@@ -814,23 +850,63 @@ function renderNotes() {
   renderEditor();
 }
 
+function highlightMatch(text: string, q: string) {
+  const safe = esc(text);
+  if (!q) return safe;
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  return safe.replace(re, (m) => `<mark>${m}</mark>`);
+}
+
 function renderNoteList() {
   const list = panel!.querySelector<HTMLElement>(".n-list");
   if (!list) return;
+  const q = noteQuery.trim();
   const notes = sortedNotes();
+  const meta = panel!.querySelector<HTMLElement>(".n-side-meta");
+  if (meta) meta.textContent = q ? `找到 ${notes.length} / ${data.notes.length} 篇` : `共 ${data.notes.length} 篇笔记`;
   list.innerHTML = notes.length
     ? notes
         .map((n) => {
           const rest = textOf(n).trim().split("\n").slice(1).join(" ").trim();
           return `
-            <button class="n-item${n.id === noteID ? " active" : ""}" data-id="${n.id}">
-              <span class="n-title">${n.pinned ? "📌 " : ""}${esc(title(n))}</span>
-              <span class="n-meta muted">${shortTime(n.updated)}　${esc(rest.slice(0, 60))}</span>
-            </button>`;
+            <div class="n-item${n.id === noteID ? " active" : ""}" data-id="${n.id}" role="button" tabindex="0">
+              <div class="n-item-top">
+                <span class="n-title">${n.pinned ? "📌 " : ""}${highlightMatch(title(n), q)}</span>
+                <span class="n-item-acts">
+                  <button type="button" class="n-ia" data-nact="pin" title="${n.pinned ? "取消置顶" : "置顶"}">${n.pinned ? "取消" : "置顶"}</button>
+                  <button type="button" class="n-ia danger" data-nact="del" title="删除">✕</button>
+                </span>
+              </div>
+              <span class="n-meta muted">${shortTime(n.updated)}${rest ? ` · ${highlightMatch(rest.slice(0, 60), q)}` : ""}</span>
+            </div>`;
         })
         .join("")
-    : `<p class="muted n-none">${noteQuery.trim() ? "没有找到" : "还没有笔记"}</p>`;
-  list.querySelectorAll<HTMLElement>(".n-item").forEach((b) => b.addEventListener("click", () => openNote(b.dataset.id!)));
+    : `<p class="muted n-none">${q ? "没有找到匹配的笔记" : "还没有笔记"}</p>`;
+  list.querySelectorAll<HTMLElement>(".n-item").forEach((b) => {
+    b.addEventListener("click", (e) => {
+      const act = (e.target as HTMLElement).closest<HTMLElement>("[data-nact]")?.dataset.nact;
+      const id = b.dataset.id!;
+      if (act === "pin") {
+        e.stopPropagation();
+        const n = data.notes.find((x) => x.id === id);
+        if (n) void Notes.saveNote({ ...n, pinned: !n.pinned }).catch(showError);
+        return;
+      }
+      if (act === "del") {
+        e.stopPropagation();
+        void deleteNoteByID(id);
+        return;
+      }
+      void openNote(id);
+      if ((panel?.clientWidth ?? 999) < 620) setSideCollapsed(true);
+    });
+    b.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        void openNote(b.dataset.id!);
+      }
+    });
+  });
 }
 
 let ed: NoteEditor | null = null; // the editor and the note it shows
@@ -852,7 +928,16 @@ function renderEditor() {
   const note = data.notes.find((n) => n.id === noteID);
   if (!note) {
     destroyEditor();
-    box.innerHTML = `<div class="l-empty n-blank"><p>${data.notes.length ? "选一篇笔记" : "还没有笔记"}</p><p class="muted">点「新建」或按 Ctrl+N 写一篇。第一行是标题；输入 / 调出命令和 AI 写作，选中文字可以设置格式；边写边自动保存。</p></div>`;
+    box.innerHTML = `
+      <div class="n-bar">
+        <button type="button" class="n-side-btn" title="收起 / 展开笔记目录 (Ctrl+\\)">${icons.sidebar}</button>
+        <span class="muted n-status">笔记</span>
+        <span class="l-spacer"></span>
+        <button type="button" class="primary n-blank-new">新建笔记</button>
+      </div>
+      <div class="l-empty n-blank"><p>${data.notes.length ? "选一篇笔记" : "还没有笔记"}</p><p class="muted">点「新建笔记」或按 Ctrl+N 写一篇。第一行是标题；上方可直接点格式按钮，输入 / 调出更多块与 AI 写作；边写边自动保存。</p></div>`;
+    box.querySelector(".n-side-btn")!.addEventListener("click", () => setSideCollapsed(!sideCollapsed));
+    box.querySelector(".n-blank-new")!.addEventListener("click", () => void newNote());
     return;
   }
   if (ed && edID === note.id && box.querySelector(".n-doc")) {
@@ -870,13 +955,15 @@ function renderEditor() {
   destroyEditor();
   box.innerHTML = `
     <div class="n-bar">
+      <button type="button" class="n-side-btn" title="收起 / 展开笔记目录 (Ctrl+\\)">${icons.sidebar}</button>
       <span class="muted n-status"></span>
       <span class="l-spacer"></span>
-      <button class="n-pin"></button>
-      <button class="n-copy" title="复制为纯文本">复制</button>
-      <button class="n-remove danger">删除</button>
+      <button type="button" class="n-pin"></button>
+      <button type="button" class="n-copy" title="复制为纯文本">复制</button>
+      <button type="button" class="n-remove danger">删除</button>
     </div>
     <div class="n-doc"></div>`;
+  box.querySelector(".n-side-btn")!.addEventListener("click", () => setSideCollapsed(!sideCollapsed));
   edID = note.id;
   const id = note.id;
   ed = lib.createEditor(
@@ -947,6 +1034,7 @@ async function newNote() {
     panel!.querySelector<HTMLInputElement>(".n-side .l-search")!.value = "";
     await loadEditor();
     await openNote(n.id);
+    if ((panel?.clientWidth ?? 999) < 620) setSideCollapsed(true);
     ed?.editor.commands.focus();
   } catch (e) {
     showError(e);
@@ -954,9 +1042,15 @@ async function newNote() {
 }
 
 async function deleteNote() {
-  flush();
-  await saving;
-  const n = data.notes.find((n) => n.id === noteID);
+  return deleteNoteByID(noteID);
+}
+
+async function deleteNoteByID(id: string) {
+  if (id === noteID) {
+    flush();
+    await saving;
+  }
+  const n = data.notes.find((x) => x.id === id);
   if (!n) return;
   try {
     await Notes.deleteNote(n.id);
@@ -975,7 +1069,7 @@ function shortTime(ms: number) {
   return d.getFullYear() === new Date().getFullYear() ? `${d.getMonth() + 1}月${d.getDate()}日` : ymd(d);
 }
 
-// Ctrl+N writes a new note, Ctrl+F searches them.
+// Ctrl+N writes a new note, Ctrl+F searches them, Ctrl+S flushes now, Ctrl+\ toggles the directory.
 document.addEventListener("keydown", (e) => {
   if (!shown() || view !== "notes" || !e.ctrlKey || document.querySelector("dialog[open]")) return;
   if (e.key === "n") {
@@ -983,7 +1077,17 @@ document.addEventListener("keydown", (e) => {
     void newNote();
   } else if (e.key === "f") {
     e.preventDefault();
-    panel!.querySelector<HTMLInputElement>(".n-side .l-search")?.focus();
+    if (sideCollapsed) setSideCollapsed(false);
+    const s = panel!.querySelector<HTMLInputElement>(".n-side .l-search");
+    s?.focus();
+    s?.select();
+  } else if (e.key === "s") {
+    e.preventDefault();
+    flush();
+    toast("已保存");
+  } else if (e.key === "\\") {
+    e.preventDefault();
+    setSideCollapsed(!sideCollapsed);
   }
 });
 
