@@ -351,13 +351,25 @@ const local = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.
 
 function renderTime(box: HTMLElement, off: (fn: () => void) => void) {
   box.innerHTML = `
-    <div class="s-card dv-now">
-      <div class="s-row"><span>现在（秒）</span><b class="dv-now-s"></b><button data-copy-now="s">复制</button></div>
-      <div class="s-row"><span>现在（毫秒）</span><b class="dv-now-ms"></b><button data-copy-now="ms">复制</button></div>
-      <div class="s-row"><span>本地时间</span><b class="dv-now-l"></b><button data-copy-now="l">复制</button></div>
-    </div>
-    <div class="dv-time-in"><input class="l-search dv-ts" placeholder="时间戳（秒或毫秒，自动判断）或日期，如 2026-11-15 08:30" spellcheck="false" /><input type="datetime-local" step="1" class="dv-pick" title="选择日期和时间" /><button data-do="now">现在</button></div>
-    <div class="s-card dv-conv"></div>`;
+    <div class="t-split dv-time-split">
+      <div class="t-main">
+        <section class="s-group">
+          <h2>当前时间</h2>
+          <div class="s-card dv-now">
+            <div class="s-row"><span>现在（秒）</span><b class="dv-now-s"></b><button data-copy-now="s">复制</button></div>
+            <div class="s-row"><span>现在（毫秒）</span><b class="dv-now-ms"></b><button data-copy-now="ms">复制</button></div>
+            <div class="s-row"><span>本地时间</span><b class="dv-now-l"></b><button data-copy-now="l">复制</button></div>
+          </div>
+        </section>
+      </div>
+      <div class="t-side">
+        <section class="s-group">
+          <h2>时间转换</h2>
+          <div class="dv-time-in"><input class="l-search dv-ts" placeholder="时间戳（秒或毫秒，自动判断）或日期，如 2026-11-15 08:30" spellcheck="false" /><input type="datetime-local" step="1" class="dv-pick" title="选择日期和时间" /><button data-do="now">现在</button></div>
+          <div class="s-card dv-conv"></div>
+        </section>
+      </div>
+    </div>`;
   const nowRow = () => {
     const d = new Date();
     box.querySelector(".dv-now-s")!.textContent = String(Math.floor(d.getTime() / 1000));
@@ -752,11 +764,17 @@ function showFound(box: HTMLElement, r: DevQRResult) {
 
 function renderGen(box: HTMLElement) {
   box.innerHTML = `
-    <div class="dv-bar"><b>UUID</b><span class="l-spacer"></span><label class="dv-opt">个数<input type="number" class="dv-n" min="1" max="1000" value="1" /></label><label class="dv-opt"><input type="checkbox" class="dv-upper" /> 大写</label><label class="dv-opt"><input type="checkbox" class="dv-nodash" /> 去掉横线</label><button data-do="uuid" class="primary">生成</button><button data-do="copy-uuid">复制</button></div>
-    <textarea class="dv-text dv-short dv-uuid" readonly spellcheck="false"></textarea>
-    <div class="dv-bar"><b>随机密码</b><span class="l-spacer"></span><label class="dv-opt">长度<input type="number" class="dv-len" min="4" max="128" value="20" /></label><label class="dv-opt"><input type="checkbox" class="dv-sym" checked /> 符号</label><label class="dv-opt"><input type="checkbox" class="dv-amb" checked /> 去掉易混字符</label><button data-do="pw" class="primary">生成</button><button data-do="copy-pw">复制</button></div>
-    <input class="l-search dv-pw" readonly spellcheck="false" />
-    <p class="muted dv-tip">都用浏览器的安全随机数（crypto）生成，不经过网络。</p>`;
+    <div class="dv-two dv-gen">
+      <div class="dv-col dv-gen-card">
+        <div class="dv-bar"><b>UUID</b><span class="l-spacer"></span><label class="dv-opt">个数<input type="number" class="dv-n" min="1" max="1000" value="1" /></label><label class="dv-opt"><input type="checkbox" class="dv-upper" /> 大写</label><label class="dv-opt"><input type="checkbox" class="dv-nodash" /> 去掉横线</label><button data-do="uuid" class="primary">生成</button><button data-do="copy-uuid">复制</button></div>
+        <textarea class="dv-text dv-uuid" readonly spellcheck="false"></textarea>
+      </div>
+      <div class="dv-col dv-gen-card">
+        <div class="dv-bar"><b>随机密码</b><span class="l-spacer"></span><label class="dv-opt">长度<input type="number" class="dv-len" min="4" max="128" value="20" /></label><label class="dv-opt"><input type="checkbox" class="dv-sym" checked /> 符号</label><label class="dv-opt"><input type="checkbox" class="dv-amb" checked /> 去掉易混字符</label><button data-do="pw" class="primary">生成</button><button data-do="copy-pw">复制</button></div>
+        <input class="l-search dv-pw" readonly spellcheck="false" />
+        <p class="muted dv-tip">都用浏览器的安全随机数（crypto）生成，不经过网络。</p>
+      </div>
+    </div>`;
   const q = <T extends HTMLElement>(s: string) => box.querySelector<T>(s)!;
   const uuid = () => {
     const n = Math.min(Math.max(Math.floor(Number(q<HTMLInputElement>(".dv-n").value)) || 1, 1), 1000);
@@ -1136,11 +1154,11 @@ function renderRSACrypto(pane: HTMLElement) {
       <span class="l-spacer"></span>
       <span class="muted dv-tip">支持 PEM 或去掉头尾的纯 Base64；只填私钥也可加密和验签</span>
     </div>
-    <div class="dv-two">
+    <div class="dv-two dv-rsa-keys">
       <div class="dv-col"><div class="dv-bar"><b>公钥</b><span class="l-spacer"></span><button data-do="paste-pub">粘贴</button><button data-do="copy-pub">复制</button><button data-do="clear-pub">清空</button></div><textarea class="dv-text dv-short dv-rsa-pub" spellcheck="false" placeholder="-----BEGIN PUBLIC KEY----- ...（已填右侧私钥时可留空）"></textarea></div>
       <div class="dv-col"><div class="dv-bar"><b>私钥</b><span class="l-spacer"></span><button data-do="paste-priv">粘贴</button><button data-do="copy-priv">复制</button><button data-do="clear-priv">清空</button></div><textarea class="dv-text dv-short dv-rsa-priv" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY----- ...（支持 PKCS#8 和 PKCS#1）"></textarea></div>
     </div>
-    <div class="dv-two">
+    <div class="dv-two dv-rsa-io">
       <div class="dv-col"><div class="dv-bar"><b>输入</b><span class="l-spacer"></span><button data-do="paste">粘贴</button><button data-do="clear">清空</button></div><textarea class="dv-text dv-c-rsa-area dv-in" spellcheck="false" placeholder="明文、密文，或要签名/验签的原文"></textarea></div>
       <div class="dv-col"><div class="dv-bar"><b>结果 / 签名</b><span class="dv-msg dv-rsa-msg"></span><span class="l-spacer"></span><button data-do="paste-out">粘贴签名</button><button data-do="copy">复制</button><button data-do="use">用作输入</button></div><textarea class="dv-text dv-c-rsa-area dv-out" spellcheck="false" placeholder="加密、解密或签名的结果；验签时把签名放在这里"></textarea></div>
     </div>

@@ -51,34 +51,45 @@ export const recordTool = {
     p.innerHTML = `
       <h1>屏幕录制</h1>
       <p class="muted">框选屏幕上的一块录成 MP4 视频，单击就录整个屏幕；可以带上电脑播放的声音和麦克风。</p>
-      <div class="rc-start">
-        <button class="sh-go rc-go">${icons.record}<b>开始录屏</b><span class="sh-key">${key ? kbd(key) : `<span class="muted">未设快捷键</span>`}</span></button>
-        <div class="rc-live" hidden>
-          <span class="rc-dot"></span><b class="rc-time">00:00</b><span class="muted rc-live-text">正在录屏</span>
-          <button class="rc-pause">暂停</button><button class="primary rc-stop">停止并保存</button>
-        </div>
-      </div>
-      <section class="s-group">
-        <h2>录制</h2>
-        <div class="s-card">
-          <div class="s-row"><span>帧率<small class="muted">一般 30 就够；录游戏、动画选 60，文件大一些</small></span>
-            <div class="s-seg rc-fps">${[15, 30, 60].map((n) => `<button data-fps="${n}">${n}</button>`).join("")}</div>
+      <div class="t-split rc-split">
+        <div class="t-main">
+          <div class="rc-start">
+            <button class="sh-go rc-go">${icons.record}<b>开始录屏</b><span class="sh-key">${key ? kbd(key) : `<span class="muted">未设快捷键</span>`}</span></button>
+            <div class="rc-live" hidden>
+              <span class="rc-dot"></span><b class="rc-time">00:00</b><span class="muted rc-live-text">正在录屏</span>
+              <button class="rc-pause">暂停</button><button class="primary rc-stop">停止并保存</button>
+            </div>
           </div>
-          <label class="s-row"><span>录鼠标指针</span><input type="checkbox" class="rc-cursor" /></label>
-          <label class="s-row"><span>录电脑播放的声音<small class="muted">扬声器或耳机里放出来的声音</small></span><input type="checkbox" class="rc-sound" /></label>
-          <label class="s-row"><span>录麦克风<small class="muted">用系统默认的麦克风，和电脑的声音混在一起</small></span><input type="checkbox" class="rc-mic" /></label>
-          <div class="s-row"><span>保存到<small class="muted rc-dir"></small></span><span class="rc-dir-acts"><button class="rc-pick">更改</button><button class="rc-open-dir">打开</button></span></div>
+          <section class="s-group">
+            <h2>录制</h2>
+            <div class="s-card">
+              <div class="s-row"><span>帧率<small class="muted">一般 30 就够；录游戏、动画选 60，文件大一些</small></span>
+                <div class="s-seg rc-fps">${[15, 30, 60].map((n) => `<button data-fps="${n}">${n}</button>`).join("")}</div>
+              </div>
+              <label class="s-row"><span>录鼠标指针</span><input type="checkbox" class="rc-cursor" /></label>
+              <label class="s-row"><span>录电脑播放的声音<small class="muted">扬声器或耳机里放出来的声音</small></span><input type="checkbox" class="rc-sound" /></label>
+              <label class="s-row"><span>录麦克风<small class="muted">用系统默认的麦克风，和电脑的声音混在一起</small></span><input type="checkbox" class="rc-mic" /></label>
+              <div class="s-row"><span>保存到<small class="muted rc-dir"></small></span><span class="rc-dir-acts"><button class="rc-pick">更改</button><button class="rc-open-dir">打开</button></span></div>
+            </div>
+          </section>
         </div>
-      </section>
-      <section class="s-group">
-        <h2>录好的视频<span class="muted rc-count"></span></h2>
-        <div class="rc-list"><p class="muted">正在读取…</p></div>
-      </section>
-      <ul class="tips muted">
-        <li>${key ? `${kbd(key)} 开始录屏，录的时候再按一次停止并保存；` : ""}托盘和悬浮球菜单里也有「录屏」，截图的工具栏里点 ${icons.record.replace("<svg", '<svg class="sh-inline"')} 也能把选区录下来。</li>
-        <li>录的时候区域外有红框，旁边的小面板可以暂停、停止或丢弃，拖动它可以挪开；红框和面板都不会录进视频。</li>
-        <li>视频是 H.264 + AAC 的 MP4，微信、网页、剪辑软件都能直接用；「复制」后可以直接粘贴到聊天窗口发送。</li>
-      </ul>`;
+        <div class="t-side">
+          <section class="s-group">
+            <h2>录好的视频<span class="muted rc-count"></span></h2>
+            <div class="rc-list"><p class="muted">正在读取…</p></div>
+          </section>
+          <section class="s-group t-tips-group">
+            <h2>使用说明</h2>
+            <div class="s-card t-tips-card">
+              <ul class="tips muted">
+                <li>${key ? `${kbd(key)} 开始录屏，录的时候再按一次停止并保存；` : ""}托盘和悬浮球菜单里也有「录屏」，截图的工具栏里点 ${icons.record.replace("<svg", '<svg class="sh-inline"')} 也能把选区录下来。</li>
+                <li>录的时候区域外有红框，旁边的小面板可以暂停、停止或丢弃，拖动它可以挪开；红框和面板都不会录进视频。</li>
+                <li>视频是 H.264 + AAC 的 MP4，微信、网页、剪辑软件都能直接用；「复制」后可以直接粘贴到聊天窗口发送。</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      </div>`;
 
     const go = p.querySelector<HTMLButtonElement>(".rc-go")!;
     const live = p.querySelector<HTMLElement>(".rc-live")!;
@@ -166,7 +177,7 @@ export const recordTool = {
           </div>`,
             )
             .join("")
-        : `<p class="muted">还没有录过。</p>`;
+        : `<div class="l-empty"><p>还没有录过。</p><p class="muted">点「开始录屏」框选区域或单击整屏录制，保存好的 MP4 会出现在这里。</p></div>`;
     };
     list.addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>("[data-act]");

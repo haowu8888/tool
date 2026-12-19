@@ -24,44 +24,60 @@ export const shotTool = {
         <button class="sh-go" data-mode="translate"><span class="sh-glyph">译</span><b>截图翻译</b>${key("shotTranslate")}</button>
         <button class="sh-go" data-mode="ocr"><span class="sh-glyph">文</span><b>识别文字</b><span class="muted">框选后直接识别</span></button>
       </div>
-      <section class="s-group">
-        <h2>复制</h2>
-        <div class="s-card">
-          <label class="s-row"><span>复制时附带图片文件<small class="muted">这样可以直接粘贴到文件夹里；但有的软件会把它当成文件发送，而不是图片</small></span><input type="checkbox" class="sh-copy-file" /></label>
+      <div class="t-split">
+        <div class="t-main">
+          <section class="s-group">
+            <h2>复制</h2>
+            <div class="s-card">
+              <label class="s-row"><span>复制时附带图片文件<small class="muted">这样可以直接粘贴到文件夹里；但有的软件会把它当成文件发送，而不是图片</small></span><input type="checkbox" class="sh-copy-file" /></label>
+            </div>
+          </section>
+          <section class="s-group">
+            <h2>翻译</h2>
+            <div class="s-card">
+              <div class="s-row"><span>翻译成<small class="muted">自动：中文译成英文，其他语言译成中文</small></span>
+                <div class="s-seg sh-to">${[
+                  ["auto", "自动"],
+                  ["zh", "中文"],
+                  ["en", "英文"],
+                ]
+                  .map(([v, n]) => `<button data-to="${v}">${n}</button>`)
+                  .join("")}</div>
+              </div>
+              <div class="s-row"><span>翻译引擎<small class="muted sh-engine-tip"></small></span>
+                <div class="s-seg sh-engine">${[
+                  ["auto", "自动"],
+                  ["google", "谷歌"],
+                  ["bing", "必应"],
+                  ["ai", "AI"],
+                ]
+                  .map(([v, n]) => `<button data-engine="${v}">${n}</button>`)
+                  .join("")}</div>
+              </div>
+            </div>
+          </section>
+          <section class="s-group">
+            <h2>贴图</h2>
+            <div class="s-card">
+              <div class="s-row"><span>屏幕上的贴图<small class="muted">一键关闭所有钉在屏幕上的贴图窗口</small></span><button class="sh-close-pins">关闭全部贴图</button></div>
+            </div>
+          </section>
         </div>
-      </section>
-      <section class="s-group">
-        <h2>翻译</h2>
-        <div class="s-card">
-          <div class="s-row"><span>翻译成<small class="muted">自动：中文译成英文，其他语言译成中文</small></span>
-            <div class="s-seg sh-to">${[
-              ["auto", "自动"],
-              ["zh", "中文"],
-              ["en", "英文"],
-            ]
-              .map(([v, n]) => `<button data-to="${v}">${n}</button>`)
-              .join("")}</div>
-          </div>
-          <div class="s-row"><span>翻译引擎<small class="muted sh-engine-tip"></small></span>
-            <div class="s-seg sh-engine">${[
-              ["auto", "自动"],
-              ["google", "谷歌"],
-              ["bing", "必应"],
-              ["ai", "AI"],
-            ]
-              .map(([v, n]) => `<button data-engine="${v}">${n}</button>`)
-              .join("")}</div>
-          </div>
+        <div class="t-side">
+          <section class="s-group t-tips-group">
+            <h2>使用说明</h2>
+            <div class="s-card t-tips-card">
+              <ul class="tips muted">
+                <li>选区：拖动框选，拖边角调整、拖中间移动；Enter 或双击复制，Ctrl+S 保存，Esc 或右键取消。</li>
+                <li>标注：工具栏里的矩形、椭圆、箭头、画笔、马赛克、文字，下面一排选粗细和颜色；Shift 画正方形、圆、45° 的线，Ctrl+Z 撤销。</li>
+                <li>长截图：框住要滚动的内容（比如网页正文）点 ${markIcons.long.replace("<svg", '<svg class="sh-inline"')}，然后在框里往下滚动鼠标滚轮，或点「自动滚动」，右边实时显示拼好的图。</li>
+                <li>贴图：拖动移动，滚轮缩放，双击或 Esc 关闭，右键有菜单；鼠标移上去显示识字、翻译按钮。</li>
+                <li>识别文字用 Windows 自带的 OCR，不联网；翻译按行译好盖在原图上，贴图下方可以切换原文 / 译文、复制文字。</li>
+              </ul>
+            </div>
+          </section>
         </div>
-      </section>
-      <ul class="tips muted">
-        <li>选区：拖动框选，拖边角调整、拖中间移动；Enter 或双击复制，Ctrl+S 保存，Esc 或右键取消。</li>
-        <li>标注：工具栏里的矩形、椭圆、箭头、画笔、马赛克、文字，下面一排选粗细和颜色；Shift 画正方形、圆、45° 的线，Ctrl+Z 撤销。</li>
-        <li>长截图：框住要滚动的内容（比如网页正文）点 ${markIcons.long.replace("<svg", '<svg class="sh-inline"')}，然后在框里往下滚动鼠标滚轮，或点「自动滚动」，右边实时显示拼好的图。</li>
-        <li>贴图：拖动移动，滚轮缩放，双击或 Esc 关闭，右键有菜单；鼠标移上去显示识字、翻译按钮。</li>
-        <li>识别文字用 Windows 自带的 OCR，不联网；翻译按行译好盖在原图上，贴图下方可以切换原文 / 译文、复制文字。</li>
-      </ul>
-      <p><button class="sh-close-pins">关闭全部贴图</button></p>`;
+      </div>`;
     p.querySelectorAll<HTMLElement>(".sh-go").forEach((b) => b.addEventListener("click", () => void Shot.start(b.dataset.mode!).catch(showError)));
     p.querySelector(".sh-close-pins")!.addEventListener("click", () => void Shot.closeAllPins());
     // 「去设置」opens 设置 at its AI 翻译.

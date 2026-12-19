@@ -93,30 +93,41 @@ export const clipsTool = {
       </div>
       <div class="cl-list"></div>
       <div class="cl-under muted"><span class="cl-count"></span><button class="cl-top" hidden>回到顶部 ↑</button></div>
-      <section class="s-group">
-        <h2>设置</h2>
-        <div class="s-card">
-          <label class="s-row"><span>暂停记录<small class="muted">暂停时新复制的内容不会记下来</small></span><input type="checkbox" class="cl-pause" /></label>
-          <div class="s-row"><span>最多保留<small class="muted">置顶的不算，一直留着</small></span>
-            <select class="cl-max">${[100, 300, 1000].map((n) => `<option value="${n}">${n} 条</option>`).join("")}</select></div>
-          <div class="s-row"><span>自动删除<small class="muted">超过这么久没再复制过的就删掉，置顶的不删</small></span>
-            <select class="cl-days">${[
-              [0, "不自动删"],
-              [7, "7 天后"],
-              [30, "30 天后"],
-              [90, "90 天后"],
-            ]
-              .map(([n, name]) => `<option value="${n}">${name}</option>`)
-              .join("")}</select></div>
-          <label class="s-row"><span>不记录这些程序<small class="muted">在这些程序里复制的内容不记。填卡片上显示的程序名，用逗号分开</small></span>
-            <input class="cl-exclude" placeholder="如 WindowsTerminal, KeePass" spellcheck="false" /></label>
-          <div class="s-row"><span>清空<small class="muted">删掉所有没置顶的</small></span><button class="danger cl-clear">清空</button></div>
+      <div class="t-split cl-bottom">
+        <div class="t-main">
+          <section class="s-group">
+            <h2>设置</h2>
+            <div class="s-card">
+              <label class="s-row"><span>暂停记录<small class="muted">暂停时新复制的内容不会记下来</small></span><input type="checkbox" class="cl-pause" /></label>
+              <div class="s-row"><span>最多保留<small class="muted">置顶的不算，一直留着</small></span>
+                <select class="cl-max">${[100, 300, 1000].map((n) => `<option value="${n}">${n} 条</option>`).join("")}</select></div>
+              <div class="s-row"><span>自动删除<small class="muted">超过这么久没再复制过的就删掉，置顶的不删</small></span>
+                <select class="cl-days">${[
+                  [0, "不自动删"],
+                  [7, "7 天后"],
+                  [30, "30 天后"],
+                  [90, "90 天后"],
+                ]
+                  .map(([n, name]) => `<option value="${n}">${name}</option>`)
+                  .join("")}</select></div>
+              <label class="s-row"><span>不记录这些程序<small class="muted">在这些程序里复制的内容不记。填卡片上显示的程序名，用逗号分开</small></span>
+                <input class="cl-exclude" placeholder="如 WindowsTerminal, KeePass" spellcheck="false" /></label>
+              <div class="s-row"><span>清空<small class="muted">删掉所有没置顶的</small></span><button class="danger cl-clear">清空</button></div>
+            </div>
+          </section>
         </div>
-      </section>
-      <ul class="tips muted">
-        <li>密码管理器（KeePass、Bitwarden、1Password 等）复制的密码会标明「不要记录」，这里不会记。</li>
-        <li>只记纯文字：从网页、Word 复制的格式不保留。图片存在数据文件夹的 clip-files 里。</li>
-      </ul>`;
+        <div class="t-side">
+          <section class="s-group t-tips-group">
+            <h2>说明</h2>
+            <div class="s-card t-tips-card">
+              <ul class="tips muted">
+                <li>密码管理器（KeePass、Bitwarden、1Password 等）复制的密码会标明「不要记录」，这里不会记。</li>
+                <li>只记纯文字：从网页、Word 复制的格式不保留。图片存在数据文件夹的 clip-files 里。</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      </div>`;
     const list = p.querySelector<HTMLElement>(".cl-list")!;
     const search = p.querySelector<HTMLInputElement>(".l-search")!;
     const count = p.querySelector<HTMLElement>(".cl-count")!;

@@ -64,24 +64,35 @@ const tools: Tool[] = [
       panel.innerHTML = `
         <h1>断开物理屏</h1>
         <p class="muted">像 RustDesk 的隐私模式 2：桌面移到一块虚拟显示器上，本机的物理显示器从桌面断开、没有信号。远程控制看到并操作的是虚拟显示器。</p>
-        <div class="card">
-          <div class="status"><span class="dot"></span><span class="status-text"></span></div>
-          <button class="primary" id="virtual"></button>
-        </div>
-        <p class="notice muted" hidden></p>
-        <section class="s-group v-group">
-          <h2>显示器<span class="v-summary"></span></h2>
-          <div class="s-card v-displays"><div class="s-row muted">正在读取…</div></div>
-        </section>
-        <ul class="tips muted">
-          <li>${shortcutKeys("virtual") ? `全局快捷键 ${kbd(shortcutKeys("virtual"))} 断开 / 恢复。本机屏幕是暗的、又不是这里断开的（残留的虚拟显示器占着桌面，或者一块显示器都没有）时，按它会把物理屏点亮、拔掉虚拟显示器。RustDesk 正连着时它不动显示器（多半是 RustDesk 的隐私模式），而是打开这里让你选。` : "全局快捷键已在设置里停用。"}</li>
-          <li>远程那边也可以点托盘菜单「恢复物理屏」，或这里的按钮。退出工具箱、或者工具箱异常结束后下次启动，都会恢复原来的显示器布局。</li>
-          <li>需要 RustDesk 自带的虚拟显示器驱动（usbmmidd，装 RustDesk 时一起装上）。虚拟显示器的分辨率尽量和原来的主屏一致，没有这个分辨率就用 1920×1080。</li>
-          <li>断开后一直保持到你恢复为止。RustDesk 的会话结束时会把虚拟显示器拔掉、物理屏跟着亮起来，这里会马上重新插上并再断开（物理屏会亮一两秒）。</li>
-          <li>RustDesk 自己的隐私模式开着时不能用，两个选一个：想让物理屏在 RustDesk 退出后也不亮，就用这里的，不用开隐私模式。</li>
-          <li>锁屏界面上全局快捷键不管用（RustDesk 可以设成会话结束后锁定）。这时动一下本机的键盘或鼠标，物理屏会自己亮起来让你登录，断开随之结束；RustDesk 连着时远程那边的操作不算。</li>
-          <li>屏幕是直接没信号，不是盖黑幕，所以指针、任务栏都不会露出来。</li>
-        </ul>`;
+        <div class="t-split">
+          <div class="t-main">
+            <div class="card">
+              <div class="status"><span class="dot"></span><span class="status-text"></span></div>
+              <button class="primary" id="virtual"></button>
+            </div>
+            <p class="notice muted" hidden></p>
+            <section class="s-group v-group">
+              <h2>显示器<span class="v-summary"></span></h2>
+              <div class="s-card v-displays"><div class="s-row muted">正在读取…</div></div>
+            </section>
+          </div>
+          <div class="t-side">
+            <section class="s-group t-tips-group">
+              <h2>使用说明</h2>
+              <div class="s-card t-tips-card">
+                <ul class="tips muted">
+                  <li>${shortcutKeys("virtual") ? `全局快捷键 ${kbd(shortcutKeys("virtual"))} 断开 / 恢复。本机屏幕是暗的、又不是这里断开的（残留的虚拟显示器占着桌面，或者一块显示器都没有）时，按它会把物理屏点亮、拔掉虚拟显示器。RustDesk 正连着时它不动显示器（多半是 RustDesk 的隐私模式），而是打开这里让你选。` : "全局快捷键已在设置里停用。"}</li>
+                  <li>远程那边也可以点托盘菜单「恢复物理屏」，或这里的按钮。退出工具箱、或者工具箱异常结束后下次启动，都会恢复原来的显示器布局。</li>
+                  <li>需要 RustDesk 自带的虚拟显示器驱动（usbmmidd，装 RustDesk 时一起装上）。虚拟显示器的分辨率尽量和原来的主屏一致，没有这个分辨率就用 1920×1080。</li>
+                  <li>断开后一直保持到你恢复为止。RustDesk 的会话结束时会把虚拟显示器拔掉、物理屏跟着亮起来，这里会马上重新插上并再断开（物理屏会亮一两秒）。</li>
+                  <li>RustDesk 自己的隐私模式开着时不能用，两个选一个：想让物理屏在 RustDesk 退出后也不亮，就用这里的，不用开隐私模式。</li>
+                  <li>锁屏界面上全局快捷键不管用（RustDesk 可以设成会话结束后锁定）。这时动一下本机的键盘或鼠标，物理屏会自己亮起来让你登录，断开随之结束；RustDesk 连着时远程那边的操作不算。</li>
+                  <li>屏幕是直接没信号，不是盖黑幕，所以指针、任务栏都不会露出来。</li>
+                </ul>
+              </div>
+            </section>
+          </div>
+        </div>`;
       const button = panel.querySelector<HTMLButtonElement>("#virtual")!;
       const notice = panel.querySelector<HTMLElement>(".notice")!;
       const render = (active: boolean) => {

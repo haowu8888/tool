@@ -210,125 +210,131 @@ export function bindAIFields(root: HTMLElement, id: string, get: () => AISetting
 export function renderSettings(panel: HTMLElement, tools: ToolInfo[]) {
   panel.innerHTML = `
     <h1>设置</h1>
-    <section class="s-group">
-      <h2>外观</h2>
-      <div class="s-card">
-        <div class="s-row">
-          <span>主题</span>
-          <div class="s-seg" data-key="theme">
-            <button data-value="system">跟随系统</button>
-            <button data-value="light">☀ 白天</button>
-            <button data-value="dark">☾ 夜晚</button>
+    <div class="s-cols">
+      <div class="s-col">
+        <section class="s-group">
+          <h2>外观</h2>
+          <div class="s-card">
+            <div class="s-row">
+              <span>主题</span>
+              <div class="s-seg" data-key="theme">
+                <button data-value="system">跟随系统</button>
+                <button data-value="light">☀ 白天</button>
+                <button data-value="dark">☾ 夜晚</button>
+              </div>
+            </div>
+            <div class="s-row s-look-row"><span>风格<small class="muted">背景、卡片和线条的配色，白天夜晚各一套</small></span><div class="s-styles"></div></div>
+            <div class="s-row s-look-row">
+              <span>强调色<small class="muted">按钮、选中项和链接的颜色</small></span>
+              <div class="s-accents">${accents.map(([c, name]) => `<button type="button" data-accent="${c}" title="${name}" style="--sw:${c}"></button>`).join("")}<label class="s-accent-custom" title="自定义颜色"><input type="color" id="s-accent" /></label></div>
+            </div>
+            <div class="s-row s-look-row">
+              <span>背景图片<small class="muted">只用在工具箱主窗口，图片会复制到数据文件夹</small></span>
+              <span class="s-key-edit"><span class="s-bg-thumb" hidden></span><button type="button" id="s-bg-pick">选择图片</button><button type="button" id="s-bg-clear" hidden>移除</button></span>
+            </div>
+            <div class="s-row s-sub s-bg-row"><span>图片不透明度<small class="muted">越低图片越淡，透出底下的背景色</small></span><span class="s-range"><input type="range" id="s-bg-opacity" min="10" max="100" step="5" /><output></output></span></div>
+            <div class="s-row s-sub s-bg-row"><span>遮罩浓度<small class="muted">图片上盖一层背景色，越浓文字越清楚</small></span><span class="s-range"><input type="range" id="s-bg-dim" min="0" max="90" step="5" /><output></output></span></div>
+            <div class="s-row s-sub s-bg-row"><span>模糊</span><span class="s-range"><input type="range" id="s-bg-blur" min="0" max="30" step="1" /><output></output></span></div>
+            <div class="s-row s-sub s-bg-row"><span>卡片不透明度</span><span class="s-range"><input type="range" id="s-bg-cards" min="40" max="100" step="5" /><output></output></span></div>
+            <div class="s-row"><span>恢复默认外观<small class="muted">风格、强调色和背景图片回到默认，主题不变</small></span><button type="button" id="s-look-reset">恢复</button></div>
           </div>
-        </div>
-        <div class="s-row s-look-row"><span>风格<small class="muted">背景、卡片和线条的配色，白天夜晚各一套</small></span><div class="s-styles"></div></div>
-        <div class="s-row s-look-row">
-          <span>强调色<small class="muted">按钮、选中项和链接的颜色</small></span>
-          <div class="s-accents">${accents.map(([c, name]) => `<button type="button" data-accent="${c}" title="${name}" style="--sw:${c}"></button>`).join("")}<label class="s-accent-custom" title="自定义颜色"><input type="color" id="s-accent" /></label></div>
-        </div>
-        <div class="s-row s-look-row">
-          <span>背景图片<small class="muted">只用在工具箱主窗口，图片会复制到数据文件夹</small></span>
-          <span class="s-key-edit"><span class="s-bg-thumb" hidden></span><button type="button" id="s-bg-pick">选择图片</button><button type="button" id="s-bg-clear" hidden>移除</button></span>
-        </div>
-        <div class="s-row s-sub s-bg-row"><span>图片不透明度<small class="muted">越低图片越淡，透出底下的背景色</small></span><span class="s-range"><input type="range" id="s-bg-opacity" min="10" max="100" step="5" /><output></output></span></div>
-        <div class="s-row s-sub s-bg-row"><span>遮罩浓度<small class="muted">图片上盖一层背景色，越浓文字越清楚</small></span><span class="s-range"><input type="range" id="s-bg-dim" min="0" max="90" step="5" /><output></output></span></div>
-        <div class="s-row s-sub s-bg-row"><span>模糊</span><span class="s-range"><input type="range" id="s-bg-blur" min="0" max="30" step="1" /><output></output></span></div>
-        <div class="s-row s-sub s-bg-row"><span>卡片不透明度</span><span class="s-range"><input type="range" id="s-bg-cards" min="40" max="100" step="5" /><output></output></span></div>
-        <div class="s-row"><span>恢复默认外观<small class="muted">风格、强调色和背景图片回到默认，主题不变</small></span><button type="button" id="s-look-reset">恢复</button></div>
-      </div>
-    </section>
-    <section class="s-group">
-      <h2>窗口</h2>
-      <div class="s-card">
-        <div class="s-row">
-          <span>关闭主窗口时</span>
-          <div class="s-seg" data-key="closeAction">
-            <button data-value="hide">隐藏到托盘</button>
-            <button data-value="quit">退出程序</button>
+        </section>
+        <section class="s-group">
+          <h2>窗口</h2>
+          <div class="s-card">
+            <div class="s-row">
+              <span>关闭主窗口时</span>
+              <div class="s-seg" data-key="closeAction">
+                <button data-value="hide">隐藏到托盘</button>
+                <button data-value="quit">退出程序</button>
+              </div>
+            </div>
+            <div class="s-row">
+              <span>打开时显示</span>
+              <select id="s-home"></select>
+            </div>
+            <label class="s-row"><span>开机自动启动</span><input type="checkbox" id="s-login" /></label>
+            <label class="s-row s-sub"><span>开机启动时只在托盘，不弹出窗口</span><input type="checkbox" id="s-hidden" /></label>
           </div>
-        </div>
-        <div class="s-row">
-          <span>打开时显示</span>
-          <select id="s-home"></select>
-        </div>
-        <label class="s-row"><span>开机自动启动</span><input type="checkbox" id="s-login" /></label>
-        <label class="s-row s-sub"><span>开机启动时只在托盘，不弹出窗口</span><input type="checkbox" id="s-hidden" /></label>
+        </section>
+        <section class="s-group">
+          <h2>快捷启动</h2>
+          <div class="s-card">
+            <label class="s-row"><span>启动软件后隐藏窗口<small class="muted">关掉后启动软件时工具箱窗口留在原处</small></span><input type="checkbox" id="s-l-hide" /></label>
+          </div>
+        </section>
+        <section class="s-group">
+          <h2>悬浮球</h2>
+          <div class="s-card">
+            <label class="s-row"><span>在桌面显示悬浮球<small class="muted">像桌宠一样一直浮在最上层</small></span><input type="checkbox" id="s-widget" /></label>
+            <div class="s-row s-sub s-look-row"><span>形象<small class="muted">小角色会眨眼、偶尔自己动，鼠标移上去开心、有提醒时着急、电脑 5 分钟没人用就睡觉；自定义用透明 PNG 或 GIF 动图</small></span><div class="s-styles s-pets"></div></div>
+            <div class="s-row s-sub"><span>大小</span><span class="s-range"><input type="range" id="s-size" min="40" max="160" step="4" /><output></output></span></div>
+            <div class="s-row s-sub"><span>不透明度</span><span class="s-range"><input type="range" id="s-opacity" min="30" max="100" step="5" /><output></output></span></div>
+            <label class="s-row s-sub"><span>贴边吸附<small class="muted">拖到离屏幕左右边缘 32 像素以内松手，自动贴到边上</small></span><input type="checkbox" id="s-snap" /></label>
+            <label class="s-row s-sub s-sub2"><span>贴边后缩进去一半<small class="muted">鼠标移上去滑出来，移开后再缩回去</small></span><input type="checkbox" id="s-tuck" /></label>
+            <div class="s-row s-sub"><span>位置</span><button id="s-reset">放回默认位置</button></div>
+          </div>
+          <p class="muted s-tip">单击打开工具箱，右键是快捷菜单（快捷启动、断开物理屏、设置等），拖动可移动（开了贴边吸附时，松手靠近屏幕左右边缘会自动贴边，还可以缩进去一半）；把文件或快捷方式拖到球上会加进快捷启动。物理屏断开时球上会亮一个绿点。</p>
+        </section>
+        <section class="s-group">
+          <h2>工具</h2>
+          <p class="muted s-tip">勾选的工具显示在侧栏，用箭头调整顺序。隐藏的工具快捷键和托盘菜单照常可用。</p>
+          <ul class="s-tools"></ul>
+        </section>
+        <section class="s-group">
+          <h2>关于</h2>
+          <div class="s-card">
+            <div class="s-row"><span>版本<small class="muted" id="s-up-info"></small></span><span class="s-key-edit"><button type="button" id="s-up-check">检查更新</button><button type="button" id="s-up-install" class="s-up-install" hidden></button></span></div>
+            <label class="s-row"><span>自动检查更新<small class="muted">启动一分钟后和之后每六小时看一次网盘（Flow 每次发布都会传上去），有新版本时侧栏「设置」上有红点</small></span><input type="checkbox" id="s-up-auto" /></label>
+            <div class="s-row"><span>数据文件夹<small class="muted" id="s-dir"></small></span><button id="s-open">打开</button></div>
+          </div>
+        </section>
       </div>
-    </section>
-    <section class="s-group">
-      <h2>快捷启动</h2>
-      <div class="s-card">
-        <label class="s-row"><span>启动软件后隐藏窗口<small class="muted">关掉后启动软件时工具箱窗口留在原处</small></span><input type="checkbox" id="s-l-hide" /></label>
+      <div class="s-col">
+        <section class="s-group">
+          <h2>全局快捷键</h2>
+          <div class="s-card s-keys"></div>
+          <p class="muted s-tip">点按键框，再按下新的组合键（要带 Ctrl、Alt 或 Win），Esc 取消；录制时所有全局快捷键暂停。被其他程序占用时换一组键即可。</p>
+        </section>
+        <section class="s-group">
+          <h2>系统监控</h2>
+          <div class="s-card s-mon">
+            <div class="s-row"><span>刷新频率</span><select id="s-mon-interval"><option value="500">0.5 秒</option><option value="1000">1 秒</option><option value="2000">2 秒</option><option value="5000">5 秒</option></select></div>
+            <div class="s-row"><span>温度警戒线<small class="muted">到这个温度显示红色，低 15°C 起显示黄色</small></span><select id="s-mon-warn">${[70, 75, 80, 85, 90, 95, 100].map((t) => `<option value="${t}">${t}°C</option>`).join("")}</select></div>
+            <div class="s-row"><span>LibreHardwareMonitor 地址<small class="muted">读 CPU 温度、功耗和风扇用；留空不读</small></span><input id="s-mon-lhm" placeholder="http://127.0.0.1:8085" spellcheck="false" /></div>
+          </div>
+        </section>
+        <section class="s-group">
+          <h2>监控悬浮窗</h2>
+          <div class="s-card s-mon">
+            <label class="s-row"><span>显示悬浮窗<small class="muted">置顶的小条，拖动移动，双击打开系统监控，右键菜单</small></span><input type="checkbox" id="s-ov-show" /></label>
+            <div class="s-row s-sub"><span>显示内容</span><span class="s-ov-items">${overlayItems.map(([k, label]) => `<label><input type="checkbox" value="${k}" />${label}</label>`).join("")}</span></div>
+            <label class="s-row s-sub"><span>竖着排</span><input type="checkbox" id="s-ov-vertical" /></label>
+            <div class="s-row s-sub"><span>不透明度</span><span class="s-range"><input type="range" id="s-ov-opacity" min="30" max="100" step="5" /><output></output></span></div>
+            <label class="s-row s-sub"><span>鼠标穿透<small class="muted">点击穿过悬浮窗落到下面的窗口；开着时用托盘菜单或快捷键关悬浮窗</small></span><input type="checkbox" id="s-ov-click" /></label>
+            <div class="s-row s-sub"><span>位置</span><button id="s-ov-reset">放回默认位置</button></div>
+          </div>
+        </section>
+        <section class="s-group">
+          <h2>待办提醒</h2>
+          <div class="s-card">
+            <div class="s-row"><span>提醒气泡自动收起<small class="muted">人不在电脑前时，气泡过一会儿收起，悬浮球上的红点一直留着，点球直接打开待办</small></span>
+              <select id="s-autohide">${[1, 3, 5, 10, 30].map((m) => `<option value="${m}">${m} 分钟后</option>`).join("")}<option value="0">不自动收起</option></select></div>
+            <label class="s-row"><span>新提醒时播放提示音</span><span class="s-key-edit"><button type="button" id="s-chime">试听</button><input type="checkbox" id="s-sound" /></span></label>
+          </div>
+        </section>
+        <section class="s-group">
+          <h2>AI 写作</h2>
+          <p class="muted s-tip">笔记里输入 / 或选中文字时的 AI 写作（润色、续写、翻译等）用它。填 OpenAI 兼容的接口，比如你给 Outline 用的 new-api。</p>
+          ${aiFields("s-ai")}
+        </section>
+        <section class="s-group" id="s-tr-ai">
+          <h2>AI 翻译</h2>
+          <p class="muted s-tip">截图翻译选「AI」引擎时用它，和 AI 写作分开配置：翻译要快，挑个快的模型。<button class="s-tr-copy">用 AI 写作的配置</button></p>
+          ${aiFields("s-tr-ai")}
+        </section>
       </div>
-    </section>
-    <section class="s-group">
-      <h2>悬浮球</h2>
-      <div class="s-card">
-        <label class="s-row"><span>在桌面显示悬浮球<small class="muted">像桌宠一样一直浮在最上层</small></span><input type="checkbox" id="s-widget" /></label>
-        <div class="s-row s-sub s-look-row"><span>形象<small class="muted">小角色会眨眼、偶尔自己动，鼠标移上去开心、有提醒时着急、电脑 5 分钟没人用就睡觉；自定义用透明 PNG 或 GIF 动图</small></span><div class="s-styles s-pets"></div></div>
-        <div class="s-row s-sub"><span>大小</span><span class="s-range"><input type="range" id="s-size" min="40" max="160" step="4" /><output></output></span></div>
-        <div class="s-row s-sub"><span>不透明度</span><span class="s-range"><input type="range" id="s-opacity" min="30" max="100" step="5" /><output></output></span></div>
-        <label class="s-row s-sub"><span>贴边吸附<small class="muted">拖到离屏幕左右边缘 32 像素以内松手，自动贴到边上</small></span><input type="checkbox" id="s-snap" /></label>
-        <label class="s-row s-sub s-sub2"><span>贴边后缩进去一半<small class="muted">鼠标移上去滑出来，移开后再缩回去</small></span><input type="checkbox" id="s-tuck" /></label>
-        <div class="s-row s-sub"><span>位置</span><button id="s-reset">放回默认位置</button></div>
-      </div>
-      <p class="muted s-tip">单击打开工具箱，右键是快捷菜单（快捷启动、断开物理屏、设置等），拖动可移动（开了贴边吸附时，松手靠近屏幕左右边缘会自动贴边，还可以缩进去一半）；把文件或快捷方式拖到球上会加进快捷启动。物理屏断开时球上会亮一个绿点。</p>
-    </section>
-    <section class="s-group">
-      <h2>工具</h2>
-      <p class="muted s-tip">勾选的工具显示在侧栏，用箭头调整顺序。隐藏的工具快捷键和托盘菜单照常可用。</p>
-      <ul class="s-tools"></ul>
-    </section>
-    <section class="s-group">
-      <h2>全局快捷键</h2>
-      <div class="s-card s-keys"></div>
-      <p class="muted s-tip">点按键框，再按下新的组合键（要带 Ctrl、Alt 或 Win），Esc 取消；录制时所有全局快捷键暂停。被其他程序占用时换一组键即可。</p>
-    </section>
-    <section class="s-group">
-      <h2>系统监控</h2>
-      <div class="s-card s-mon">
-        <div class="s-row"><span>刷新频率</span><select id="s-mon-interval"><option value="500">0.5 秒</option><option value="1000">1 秒</option><option value="2000">2 秒</option><option value="5000">5 秒</option></select></div>
-        <div class="s-row"><span>温度警戒线<small class="muted">到这个温度显示红色，低 15°C 起显示黄色</small></span><select id="s-mon-warn">${[70, 75, 80, 85, 90, 95, 100].map((t) => `<option value="${t}">${t}°C</option>`).join("")}</select></div>
-        <div class="s-row"><span>LibreHardwareMonitor 地址<small class="muted">读 CPU 温度、功耗和风扇用；留空不读</small></span><input id="s-mon-lhm" placeholder="http://127.0.0.1:8085" spellcheck="false" /></div>
-      </div>
-    </section>
-    <section class="s-group">
-      <h2>监控悬浮窗</h2>
-      <div class="s-card s-mon">
-        <label class="s-row"><span>显示悬浮窗<small class="muted">置顶的小条，拖动移动，双击打开系统监控，右键菜单</small></span><input type="checkbox" id="s-ov-show" /></label>
-        <div class="s-row s-sub"><span>显示内容</span><span class="s-ov-items">${overlayItems.map(([k, label]) => `<label><input type="checkbox" value="${k}" />${label}</label>`).join("")}</span></div>
-        <label class="s-row s-sub"><span>竖着排</span><input type="checkbox" id="s-ov-vertical" /></label>
-        <div class="s-row s-sub"><span>不透明度</span><span class="s-range"><input type="range" id="s-ov-opacity" min="30" max="100" step="5" /><output></output></span></div>
-        <label class="s-row s-sub"><span>鼠标穿透<small class="muted">点击穿过悬浮窗落到下面的窗口；开着时用托盘菜单或快捷键关悬浮窗</small></span><input type="checkbox" id="s-ov-click" /></label>
-        <div class="s-row s-sub"><span>位置</span><button id="s-ov-reset">放回默认位置</button></div>
-      </div>
-    </section>
-    <section class="s-group">
-      <h2>待办提醒</h2>
-      <div class="s-card">
-        <div class="s-row"><span>提醒气泡自动收起<small class="muted">人不在电脑前时，气泡过一会儿收起，悬浮球上的红点一直留着，点球直接打开待办</small></span>
-          <select id="s-autohide">${[1, 3, 5, 10, 30].map((m) => `<option value="${m}">${m} 分钟后</option>`).join("")}<option value="0">不自动收起</option></select></div>
-        <label class="s-row"><span>新提醒时播放提示音</span><span class="s-key-edit"><button type="button" id="s-chime">试听</button><input type="checkbox" id="s-sound" /></span></label>
-      </div>
-    </section>
-    <section class="s-group">
-      <h2>AI 写作</h2>
-      <p class="muted s-tip">笔记里输入 / 或选中文字时的 AI 写作（润色、续写、翻译等）用它。填 OpenAI 兼容的接口，比如你给 Outline 用的 new-api。</p>
-      ${aiFields("s-ai")}
-    </section>
-    <section class="s-group" id="s-tr-ai">
-      <h2>AI 翻译</h2>
-      <p class="muted s-tip">截图翻译选「AI」引擎时用它，和 AI 写作分开配置：翻译要快，挑个快的模型。<button class="s-tr-copy">用 AI 写作的配置</button></p>
-      ${aiFields("s-tr-ai")}
-    </section>
-    <section class="s-group">
-      <h2>关于</h2>
-      <div class="s-card">
-        <div class="s-row"><span>版本<small class="muted" id="s-up-info"></small></span><span class="s-key-edit"><button type="button" id="s-up-check">检查更新</button><button type="button" id="s-up-install" class="s-up-install" hidden></button></span></div>
-        <label class="s-row"><span>自动检查更新<small class="muted">启动一分钟后和之后每六小时看一次网盘（Flow 每次发布都会传上去），有新版本时侧栏「设置」上有红点</small></span><input type="checkbox" id="s-up-auto" /></label>
-        <div class="s-row"><span>数据文件夹<small class="muted" id="s-dir"></small></span><button id="s-open">打开</button></div>
-      </div>
-    </section>`;
+    </div>`;
 
   for (const seg of panel.querySelectorAll<HTMLElement>(".s-seg")) {
     const key = seg.dataset.key as "theme" | "closeAction";

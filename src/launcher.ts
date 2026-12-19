@@ -170,17 +170,24 @@ function renderBody() {
   }
   if (query.trim()) {
     const results = visibleApps();
-    body.innerHTML = results.length ? grid(results, NONE, true) : `<p class="muted">没有找到「${esc(query.trim())}」</p>`;
+    body.innerHTML = results.length ? `<section class="l-sec l-sec-single">${grid(results, NONE, true)}</section>` : `<p class="muted">没有找到「${esc(query.trim())}」</p>`;
   } else if (filter === ALL) {
     const sections = [...data.categories, { id: NONE, name: "未分类" }]
       .map((c) => ({ c, apps: data.apps.filter((a) => a.category === c.id) }))
       .filter((s) => s.apps.length || s.c.id !== NONE);
-    body.innerHTML = sections
-      .map((s) => `<section><h2>${esc(s.c.name)}</h2>${s.apps.length ? grid(s.apps, s.c.id) : `<div class="l-grid l-drop-empty" data-cat="${esc(s.c.id)}"><span class="muted">拖到这里</span></div>`}</section>`)
-      .join("");
+    const single = sections.length <= 1;
+    const cls = single ? " single" : sections.length === 2 || sections.length === 4 ? " pair" : "";
+    body.innerHTML = `<div class="l-sections${cls}">${sections
+      .map(
+        (s) =>
+          `<section class="l-sec${single ? " l-sec-single" : ""}"><div class="l-sec-head"><h2>${esc(s.c.name)}</h2><span class="l-sec-count">${s.apps.length}</span></div>${s.apps.length ? grid(s.apps, s.c.id) : `<div class="l-grid l-drop-empty" data-cat="${esc(s.c.id)}"><span class="muted">拖到这里</span></div>`}</section>`,
+      )
+      .join("")}</div>`;
   } else {
     const apps = visibleApps();
-    body.innerHTML = apps.length ? grid(apps, filter) : `<div class="l-grid l-drop-empty" data-cat="${esc(filter)}"><span class="muted">这个分类还是空的：点「新增」，或把其他分类的图标拖到这里</span></div>`;
+    body.innerHTML = apps.length
+      ? `<section class="l-sec l-sec-single">${grid(apps, filter)}</section>`
+      : `<div class="l-grid l-drop-empty" data-cat="${esc(filter)}"><span class="muted">这个分类还是空的：点「新增」，或把其他分类的图标拖到这里</span></div>`;
   }
   bindTiles(body);
   loadIcons(body);

@@ -27,8 +27,10 @@ export const monitorTool = {
       </div>
       <div class="m-cards"></div>
       <section class="s-group m-wide"><h2>处理器核心<span class="muted m-cores-sum"></span></h2><div class="m-cores"></div></section>
-      <section class="s-group m-wide"><h2>温度</h2><div class="s-card m-temps"></div><p class="muted s-tip m-temp-tip" hidden></p></section>
-      <section class="s-group m-wide"><h2>磁盘空间</h2><div class="s-card m-disks"></div></section>
+      <div class="m-two">
+        <section class="s-group m-wide"><h2>温度</h2><div class="s-card m-temps"></div><p class="muted s-tip m-temp-tip" hidden></p></section>
+        <section class="s-group m-wide"><h2>磁盘空间</h2><div class="s-card m-disks"></div></section>
+      </div>
       <section class="s-group m-wide"><h2>占用最多的程序<span class="muted">（同名进程合在一起）</span></h2><div class="s-card m-procs"></div></section>
       <section class="s-group m-wide m-ports-g">
         <h2>端口占用<span class="muted m-ports-sum"></span><span class="l-spacer"></span><input class="m-port-q" type="search" placeholder="端口或程序名，如 8080" /><span class="s-seg m-port-mode"><button data-all="" class="on" title="正在监听的 TCP 端口和绑定的 UDP 端口">监听</button><button data-all="1" title="另外列出每条 TCP 连接">全部连接</button></span><button class="m-port-fold"></button></h2>

@@ -71,14 +71,16 @@ export const servicesTool = {
       <p class="muted">定时检查网站、端口和主机是否在线。连续两次失败算掉线：悬浮球亮红点，旁边弹出提醒。</p>
       <p class="sv-summary"></p>
       <div class="sv-list"></div>
-      <section class="s-group sv-log" hidden>
-        <h2>掉线记录<span class="sv-log-n muted"></span><span class="l-spacer"></span><button class="sv-log-clear">清空</button></h2>
-        <div class="s-card sv-log-list"></div>
-      </section>
-      <section class="s-group sv-ts">
-        <h2>Tailscale<span class="sv-ts-state muted"></span><span class="l-spacer"></span><button class="sv-ts-refresh">刷新</button></h2>
-        <div class="s-card sv-ts-list"><div class="s-row muted">正在读取…</div></div>
-      </section>`;
+      <div class="sv-bottom">
+        <section class="s-group sv-log" hidden>
+          <h2>掉线记录<span class="sv-log-n muted"></span><span class="l-spacer"></span><button class="sv-log-clear">清空</button></h2>
+          <div class="s-card sv-log-list"></div>
+        </section>
+        <section class="s-group sv-ts">
+          <h2>Tailscale<span class="sv-ts-state muted"></span><span class="l-spacer"></span><button class="sv-ts-refresh">刷新</button></h2>
+          <div class="s-card sv-ts-list"><div class="s-row muted">正在读取…</div></div>
+        </section>
+      </div>`;
     const list = p.querySelector<HTMLElement>(".sv-list")!;
     let views: ServiceView[] = [];
 
