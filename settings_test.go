@@ -159,3 +159,24 @@ func TestFloatingPlaceAdaptsAcrossDisplays(t *testing.T) {
 		t.Fatalf("centered overlay on virtual display: got (%d, %d) ok=%v", ox, oy, ok)
 	}
 }
+
+func TestWindowSizePresetAndNormalize(t *testing.T) {
+	if w, h := windowPresetSize("compact"); w != 760 || h != 540 {
+		t.Fatalf("compact = %dx%d, want 760x540", w, h)
+	}
+	if w, h := windowPresetSize("medium"); w != 920 || h != 620 {
+		t.Fatalf("medium = %dx%d, want 920x620", w, h)
+	}
+	if w, h := windowPresetSize("wide"); w != 1160 || h != 740 {
+		t.Fatalf("wide = %dx%d, want 1160x740", w, h)
+	}
+	if w, h := windowPresetSize("unknown"); w != 760 || h != 540 {
+		t.Fatalf("unknown fallback = %dx%d, want 760x540", w, h)
+	}
+	s := defaultSettings
+	s.WindowSize = "giant"
+	normalize(&s)
+	if s.WindowSize != "compact" {
+		t.Fatalf("normalize invalid WindowSize = %q, want compact", s.WindowSize)
+	}
+}

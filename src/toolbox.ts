@@ -1,6 +1,6 @@
 // The toolbox's main window: the sidebar of tools and the panel of the one
 // picked. main.ts loads it for the main window only.
-import { Updates, VirtualScreen, events, type DisplayInfo, type UpdateState } from "./mygo";
+import { Settings, Updates, VirtualScreen, events, type DisplayInfo, type UpdateState } from "./mygo";
 import { icons } from "./icons";
 import { clipsTool } from "./clips";
 import { focusSearch, launcherTool } from "./launcher";
@@ -208,17 +208,26 @@ const settingsTool: Tool = { id: "settings", name: "设置", icon: icons.setting
 export function showToolbox() {
   app.innerHTML = `
     <aside class="nav${loadCollapsed() ? " collapsed" : ""}">
-      <div class="brand"><span class="brand-name">工具箱</span><button class="nav-toggle" title="收起 / 展开侧栏">${icons.sidebar}</button></div>
+      <div class="brand">
+        <span class="brand-name">工具箱</span>
+        <span class="brand-acts">
+          <button class="nav-toggle nav-compact" title="恢复小巧窗口（760×540）">${icons.compact}</button>
+          <button class="nav-toggle nav-collapse" title="收起 / 展开侧栏">${icons.sidebar}</button>
+        </span>
+      </div>
       <div class="nav-tools"></div>
       ${navItem(settingsTool)}
     </aside>
     <main class="panel"></main>`;
   const nav = app.querySelector<HTMLElement>(".nav")!;
-  nav.querySelector(".nav-toggle")!.addEventListener("click", () => {
+  nav.querySelector(".nav-collapse")!.addEventListener("click", () => {
     const collapsed = nav.classList.toggle("collapsed");
     try {
       localStorage.setItem(collapsedKey, String(collapsed));
     } catch {}
+  });
+  nav.querySelector(".nav-compact")!.addEventListener("click", () => {
+    void Settings.resizeMainWindow("compact").catch(showError);
   });
   nav.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>(".nav-item");

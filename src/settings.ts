@@ -243,6 +243,14 @@ export function renderSettings(panel: HTMLElement, tools: ToolInfo[]) {
           <h2>窗口</h2>
           <div class="s-card">
             <div class="s-row">
+              <span>窗口尺寸<small class="muted">点选立即调整并居中；平时也可自由拖动边框</small></span>
+              <div class="s-seg s-winsize" data-winsize>
+                <button data-value="compact" title="760 × 540">小巧</button>
+                <button data-value="medium" title="920 × 620">适中</button>
+                <button data-value="wide" title="1160 × 740">宽松</button>
+              </div>
+            </div>
+            <div class="s-row">
               <span>关闭主窗口时</span>
               <div class="s-seg" data-key="closeAction">
                 <button data-value="hide">隐藏到托盘</button>
@@ -336,13 +344,17 @@ export function renderSettings(panel: HTMLElement, tools: ToolInfo[]) {
       </div>
     </div>`;
 
-  for (const seg of panel.querySelectorAll<HTMLElement>(".s-seg")) {
+  for (const seg of panel.querySelectorAll<HTMLElement>(".s-seg[data-key]")) {
     const key = seg.dataset.key as "theme" | "closeAction";
     seg.addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
       if (b) void save((s) => (s[key] = b.dataset.value!));
     });
   }
+  panel.querySelector<HTMLElement>(".s-winsize")?.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
+    if (b) void Settings.resizeMainWindow(b.dataset.value!).catch((err) => alert(err));
+  });
   const $ = <T extends HTMLElement>(sel: string) => panel.querySelector<T>(sel)!;
   const stylesBox = $(".s-styles");
   stylesBox.addEventListener("click", (e) => {
@@ -485,10 +497,12 @@ export function renderSettings(panel: HTMLElement, tools: ToolInfo[]) {
 
   const render = (s: AppSettings) => {
     if (!panel.querySelector(".s-tools")) return; // another tool shows
-    for (const seg of panel.querySelectorAll<HTMLElement>(".s-seg")) {
+    for (const seg of panel.querySelectorAll<HTMLElement>(".s-seg[data-key]")) {
       const value = s[seg.dataset.key as "theme" | "closeAction"];
       for (const b of seg.querySelectorAll<HTMLButtonElement>("button")) b.classList.toggle("on", b.dataset.value === value);
     }
+    const ws = s.windowSize || "compact";
+    for (const b of panel.querySelectorAll<HTMLButtonElement>(".s-winsize button")) b.classList.toggle("on", b.dataset.value === ws);
     const order = orderTools(tools);
     home.innerHTML =
       `<option value="">第一个工具</option>` +

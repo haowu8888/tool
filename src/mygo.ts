@@ -65,6 +65,11 @@ export interface AppSettings {
   theme: string;
   /** hide (to the tray) or quit */
   closeAction: string;
+  /**
+   * WindowSize picks the main window's preset: compact (760x540), medium
+   * (920x620) or wide (1160x740).
+   */
+  windowSize: string;
   /** OpenAtLogin is the system's Run entry, not the file's. */
   openAtLogin: boolean;
   /** StartHidden keeps the window in the tray when started at login. */
@@ -1469,6 +1474,13 @@ export const Settings = {
   /** ResetWidget puts the floating ball back in its first place. */
   resetWidget(): Promise<void> {
     return call("Settings.ResetWidget");
+  },
+  /**
+   * ResizeMainWindow resizes the main window to the named preset (compact,
+   * medium or wide) and saves it as the preferred preset.
+   */
+  resizeMainWindow(preset: string): Promise<void> {
+    return call("Settings.ResizeMainWindow", preset);
   },
   /**
    * Save replaces the settings, but for the floating ball's position and the

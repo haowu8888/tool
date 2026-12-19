@@ -21,6 +21,9 @@ var SettingsChanged = mygo.NewEvent[AppSettings]("settingsChanged")
 type AppSettings struct {
 	Theme       string `json:"theme"`       // system, light or dark
 	CloseAction string `json:"closeAction"` // hide (to the tray) or quit
+	// WindowSize picks the main window's preset: compact (760x540), medium
+	// (920x620) or wide (1160x740).
+	WindowSize string `json:"windowSize"`
 	// OpenAtLogin is the system's Run entry, not the file's.
 	OpenAtLogin bool `json:"openAtLogin"`
 	// StartHidden keeps the window in the tray when started at login.
@@ -236,6 +239,7 @@ type AboutInfo struct {
 var defaultSettings = AppSettings{
 	Theme:       "system",
 	CloseAction: "hide",
+	WindowSize:  "compact",
 	StartHidden: true,
 	Widget:      WidgetSettings{Size: 56, Opacity: 0.9, Snap: true, Tuck: true, Pet: "ball"},
 	Reminder:    ReminderSettings{AutoHide: 3, Sound: true},
@@ -262,6 +266,35 @@ type Settings struct {
 
 	// onChange, when set, is called after the settings changed.
 	onChange func(s AppSettings)
+	// onResizeWindow, when set, resizes and centers the main window to a preset.
+	onResizeWindow func(preset string)
+}
+
+// windowPresetSize returns the DIP width and height of a main-window preset.
+func windowPresetSize(preset string) (int, int) {
+	switch preset {
+	case "medium":
+		return 920, 620
+	case "wide":
+		return 1160, 740
+	default:
+		return 760, 540
+	}
+}
+
+// ResizeMainWindow resizes the main window to the named preset (compact,
+// medium or wide) and saves it as the preferred preset.
+func (st *Settings) ResizeMainWindow(preset string) error {
+	if !slices.Contains([]string{"compact", "medium", "wide"}, preset) {
+		preset = defaultSettings.WindowSize
+	}
+	if err := st.change(func(s *AppSettings) { s.WindowSize = preset }); err != nil {
+		return err
+	}
+	if st.onResizeWindow != nil {
+		st.onResizeWindow(preset)
+	}
+	return nil
 }
 
 // Get returns the settings.
@@ -429,6 +462,9 @@ func normalize(s *AppSettings) {
 	normalizeAppearance(&s.Appearance)
 	if s.CloseAction != "quit" {
 		s.CloseAction = "hide"
+	}
+	if !slices.Contains([]string{"compact", "medium", "wide"}, s.WindowSize) {
+		s.WindowSize = defaultSettings.WindowSize
 	}
 	if s.Widget.Size < 36 || s.Widget.Size > maxWidgetSize {
 		s.Widget.Size = defaultSettings.Widget.Size

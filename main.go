@@ -109,14 +109,15 @@ func main() {
 		// Started at login (or with --hidden), it waits in the tray if the
 		// user wants so.
 		hidden := (prefs.StartHidden && mygo.App.WasOpenedAtLogin()) || slices.Contains(os.Args[1:], "--hidden")
+		winW, winH := windowPresetSize(prefs.WindowSize)
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:           "工具箱",
-			Width:           920,
-			Height:          620,
-			MinWidth:        560,
-			MinHeight:       420,
+			Width:           winW,
+			Height:          winH,
+			MinWidth:        540,
+			MinHeight:       400,
 			BackgroundColor: "light-dark(#f6f7f9, #0f1115)", // the page's --bg in src/style.css
-			StateKey:        "main",
+			StateKey:        "main-v2",
 			URL:             "/",
 			// The reminder bubble chimes before anyone clicked in it. The
 			// first window's page decides for all of them on Windows.
@@ -125,6 +126,9 @@ func main() {
 		})
 		// The monitor's page watches only while the window can be seen.
 		fitMainWindow(win)
+		settings.onResizeWindow = func(preset string) {
+			applyWindowPreset(win, preset)
+		}
 		monitor.setHidden(hidden)
 		flow.setHidden(hidden)
 		win.OnHide(func() {
@@ -451,4 +455,32 @@ func fitMainWindow(win *mygo.Window) {
 	if x != b.X || y != b.Y || w != b.Width || h != b.Height {
 		win.SetBounds(mygo.Rectangle{X: x, Y: y, Width: w, Height: h})
 	}
+}
+
+// applyWindowPreset resizes the main window to the chosen preset and centers
+// it on its current display's work area.
+func applyWindowPreset(win *mygo.Window, preset string) {
+	if win == nil {
+		return
+	}
+	if win.IsFullScreen() {
+		win.SetFullScreen(false)
+	}
+	if win.IsMaximized() || win.IsMinimized() {
+		win.Restore()
+	}
+	b := win.Bounds()
+	wa := mygo.Screen.PrimaryDisplay().WorkArea
+	if b.Width > 0 && b.Height > 0 {
+		if d := mygo.Screen.DisplayNearestPoint(mygo.Point{X: b.X + b.Width/2, Y: b.Y + b.Height/2}); d.WorkArea.Width > 0 {
+			wa = d.WorkArea
+		}
+	}
+	pw, ph := windowPresetSize(preset)
+	if wa.Width > 0 && wa.Height > 0 {
+		pw, ph = min(pw, wa.Width), min(ph, wa.Height)
+	}
+	x := wa.X + max(0, (wa.Width-pw)/2)
+	y := wa.Y + max(0, (wa.Height-ph)/2)
+	win.SetBounds(mygo.Rectangle{X: x, Y: y, Width: pw, Height: ph})
 }
