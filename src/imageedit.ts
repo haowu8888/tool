@@ -61,12 +61,12 @@ type Op =
   // 去背景's result: what it made of the picture before it, which a replay
   // gives again the same.
   | { kind: "cutout"; out: HTMLCanvasElement }
-  // 打码: a box, or a brush's stroke, made coarse or blurred.
-  | { kind: "censor"; style: CensorStyle; strength: number; shape: CensorShape }
+  // 打码: a box, or a brush's stroke, made coarse, blurred, or covered with a solid color.
+  | { kind: "censor"; style: CensorStyle; strength: number; color?: string; shape: CensorShape }
   // 去水印's result, as 去背景's.
   | { kind: "inpaint"; out: HTMLCanvasElement };
 
-type CensorStyle = "mosaic" | "blur";
+type CensorStyle = "mosaic" | "blur" | "solid";
 type CensorShape = { box: Rect } | { pts: Pt[]; size: number };
 
 interface Doc {
@@ -258,6 +258,13 @@ function apply(c: HTMLCanvasElement, op: Op): HTMLCanvasElement {
     case "inpaint":
       return copyOf(op.out);
     case "censor": {
+      if (op.style === "solid") {
+        const ctx = c.getContext("2d")!;
+        ctx.save();
+        censorPath(ctx, op.shape, op.color ?? "#ffffff");
+        ctx.restore();
+        return c;
+      }
       const m = canvas(c.width, c.height);
       const mc = m.getContext("2d")!;
       censorPath(mc, op.shape);
@@ -839,20 +846,36 @@ function drawOver() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
   if (mode === "censor" && censorDraft) {
-    // What the box or stroke will be, coarse or blurred already.
-    const tmp = canvas(w, h);
-    const t = tmp.getContext("2d")!;
-    t.setTransform(z * dpr, 0, 0, z * dpr, tx * dpr, ty * dpr);
-    censorPath(t, censorDraft.shape);
-    t.globalCompositeOperation = "source-in";
-    t.drawImage(censorDraft.fx, 0, 0);
-    ctx.drawImage(tmp, 0, 0);
+    // What the box or stroke will be: solid cover, or coarse/blurred picture.
+    if (censorDraft.style === "solid") {
+      ctx.save();
+      toOver();
+      ctx.beginPath();
+      ctx.rect(0, 0, doc.cur.width, doc.cur.height);
+      ctx.clip();
+      censorPath(ctx, censorDraft.shape, censorDraft.color);
+      ctx.restore();
+    } else if (censorDraft.fx) {
+      const tmp = canvas(w, h);
+      const t = tmp.getContext("2d")!;
+      t.setTransform(z * dpr, 0, 0, z * dpr, tx * dpr, ty * dpr);
+      censorPath(t, censorDraft.shape);
+      t.globalCompositeOperation = "source-in";
+      t.drawImage(censorDraft.fx, 0, 0);
+      ctx.drawImage(tmp, 0, 0);
+    }
     if ("box" in censorDraft.shape) {
       const r = censorDraft.shape.box;
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
-      ctx.setLineDash([5 * dpr, 4 * dpr]);
+      const rx = (tx + r.x * z) * dpr;
+      const ry = (ty + r.y * z) * dpr;
+      const rw = r.w * z * dpr;
+      const rh = r.h * z * dpr;
       ctx.lineWidth = dpr;
-      ctx.strokeRect((tx + r.x * z) * dpr, (ty + r.y * z) * dpr, r.w * z * dpr, r.h * z * dpr);
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+      ctx.setLineDash([5 * dpr, 4 * dpr]);
+      ctx.strokeRect(rx, ry, rw, rh);
       ctx.setLineDash([]);
     }
   }
@@ -963,7 +986,12 @@ function bindStage(stage: HTMLElement) {
       drag = { kind: "new", start: p, at, tx, ty, orig: null };
     } else if (mode === "censor") {
       const shape: CensorShape = censorPrefs.shape === "box" ? { box: { x: p.x, y: p.y, w: 0, h: 0 } } : { pts: [p], size: cutBrushes[censorPrefs.brush]! / z };
-      censorDraft = { shape, fx: censorEffect(doc.cur, censorPrefs.style, censorPrefs.strength) };
+      censorDraft = {
+        style: censorPrefs.style,
+        shape,
+        color: censorPrefs.color,
+        fx: censorPrefs.style === "solid" ? null : censorEffect(doc.cur, censorPrefs.style, censorPrefs.strength),
+      };
       drag = { kind: "new", start: p, at, tx, ty, orig: null };
     } else return;
     try {
@@ -1045,9 +1073,9 @@ function bindStage(stage: HTMLElement) {
       }
     }
     if (censorDraft && doc) {
-      const sh = censorDraft.shape;
+      const { style, shape: sh, color } = censorDraft;
       censorDraft = null;
-      if (!("box" in sh) || (sh.box.w * z >= 3 && sh.box.h * z >= 3)) commit({ kind: "censor", style: censorPrefs.style, strength: censorPrefs.strength, shape: sh });
+      if (!("box" in sh) || (sh.box.w * z >= 3 && sh.box.h * z >= 3)) commit({ kind: "censor", style, strength: censorPrefs.strength, color: style === "solid" ? color : undefined, shape: sh });
     }
     draw();
   };
@@ -1219,17 +1247,27 @@ async function asPet() {
 
 // ---- 打码 ----
 
-// What 打码 does, kept for next time: mosaic or blur, by brush or box, how
-// strong, which brush.
-const censorPrefs: { style: CensorStyle; shape: "brush" | "box"; strength: number; brush: number } = (() => {
-  const def = { style: "mosaic" as CensorStyle, shape: "box" as "brush" | "box", strength: 50, brush: 1 };
+const censorColors: [string, string][] = [
+  ["#ffffff", "白色"],
+  ["#000000", "黑色"],
+  ["#f5f5f5", "浅灰"],
+  ["#8c8c8c", "中灰"],
+  ["#1f2329", "深灰"],
+  ["#f5222d", "红色"],
+];
+
+// What 打码 does, kept for next time: mosaic, blur or solid cover, by brush
+// or box, how strong, which brush, which color.
+const censorPrefs: { style: CensorStyle; shape: "brush" | "box"; strength: number; brush: number; color: string } = (() => {
+  const def = { style: "mosaic" as CensorStyle, shape: "box" as "brush" | "box", strength: 50, brush: 1, color: "#ffffff" };
   try {
     const p = JSON.parse(localStorage.getItem("image-censor") || "{}");
     return {
-      style: p.style === "blur" ? "blur" : "mosaic",
+      style: p.style === "blur" || p.style === "solid" ? p.style : "mosaic",
       shape: p.shape === "brush" ? "brush" : "box",
       strength: p.strength >= 1 && p.strength <= 100 ? p.strength : def.strength,
       brush: [0, 1, 2].includes(p.brush) ? p.brush : def.brush,
+      color: typeof p.color === "string" && /^#[0-9a-f]{6}$/i.test(p.color) ? p.color.toLowerCase() : def.color,
     };
   } catch {
     return def;
@@ -1243,14 +1281,14 @@ function saveCensor() {
 }
 
 // A box or stroke of 打码 being drawn, and the picture made coarse or
-// blurred that shows through it.
-let censorDraft: { shape: CensorShape; fx: HTMLCanvasElement } | null = null;
+// blurred that shows through it (null for solid cover).
+let censorDraft: { style: CensorStyle; shape: CensorShape; fx: HTMLCanvasElement | null; color: string } | null = null;
 
 const boxOf = (a: Pt, b: Pt): Rect => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) });
 
 // censorEffect is the whole picture made coarse or blurred, as strong as
 // asked (1 … 100), in steps of its shorter side.
-function censorEffect(c: HTMLCanvasElement, style: CensorStyle, strength: number) {
+function censorEffect(c: HTMLCanvasElement, style: Exclude<CensorStyle, "solid">, strength: number) {
   const unit = Math.min(c.width, c.height);
   if (style === "mosaic") return pixelated(c, Math.max(3, Math.round(unit * (0.006 + (strength / 100) * 0.05))));
   const out = canvas(c.width, c.height);
@@ -1263,8 +1301,8 @@ function censorEffect(c: HTMLCanvasElement, style: CensorStyle, strength: number
 
 // censorPath fills a box, or strokes a brush's line, in the picture's
 // pixels.
-function censorPath(ctx: CanvasRenderingContext2D, sh: CensorShape) {
-  ctx.fillStyle = ctx.strokeStyle = "#000";
+function censorPath(ctx: CanvasRenderingContext2D, sh: CensorShape, color = "#000") {
+  ctx.fillStyle = ctx.strokeStyle = color;
   if ("box" in sh) return ctx.fillRect(sh.box.x, sh.box.y, sh.box.w, sh.box.h);
   ctx.lineWidth = sh.size;
   ctx.lineCap = ctx.lineJoin = "round";
@@ -1599,11 +1637,15 @@ function sideHTML() {
     case "censor":
       return `
         <h3>打码</h3>
-        <div class="s-seg ie-seg" data-cs="style"><button data-v="mosaic">马赛克</button><button data-v="blur">模糊</button></div>
+        <div class="s-seg ie-seg" data-cs="style"><button data-v="mosaic">马赛克</button><button data-v="blur">模糊</button><button data-v="solid">纯色</button></div>
         <div class="s-seg ie-seg" data-cs="shape"><button data-v="box">框选</button><button data-v="brush">涂抹</button></div>
         <div class="ie-chips ie-sizes ie-cs-sizes">${["细", "中", "粗"].map((n, i) => `<button data-cssize="${i}">${n}</button>`).join("")}</div>
-        <label class="ie-slider"><span>强度<b data-v="strength"></b></span><input type="range" min="1" max="100" step="1" data-cs="strength" /></label>
-        <p class="muted ie-hint">框住或涂过的地方马上打上码，每一下都能撤销。强度按图片短边算，大图小图看起来一样粗。</p>`;
+        <label class="ie-slider ie-cs-strength"><span>强度<b data-v="strength"></b></span><input type="range" min="1" max="100" step="1" data-cs="strength" /></label>
+        <div class="ie-cs-colors">
+          <h3>覆盖颜色</h3>
+          <div class="ie-colors">${censorColors.map(([c, n]) => `<button data-cscolor="${c}" title="${n} (${c})"><i style="background:${c}"></i></button>`).join("")}<label class="ie-custom ie-cs-custom" title="自定义颜色"><input type="color" data-cs="color" /></label></div>
+        </div>
+        <p class="muted ie-hint">框住或涂过的地方马上打上码，每一下都能撤销；「纯色」直接用白、黑或自定义颜色覆盖，马赛克和模糊的强度按图片短边算。</p>`;
     case "pick":
       return `
         <h3>取色</h3>
@@ -1689,9 +1731,17 @@ function updateSide(side: HTMLElement) {
     side.querySelectorAll<HTMLElement>("[data-cs] [data-v]").forEach((b) => b.classList.toggle("on", censorPrefs[b.closest<HTMLElement>("[data-cs]")!.dataset.cs as "style" | "shape"] === b.dataset.v));
     side.querySelector<HTMLElement>(".ie-cs-sizes")!.hidden = censorPrefs.shape !== "brush";
     side.querySelectorAll<HTMLElement>("[data-cssize]").forEach((b) => b.classList.toggle("on", Number(b.dataset.cssize) === censorPrefs.brush));
+    const solid = censorPrefs.style === "solid";
+    side.querySelector<HTMLElement>(".ie-cs-strength")!.hidden = solid;
+    side.querySelector<HTMLElement>(".ie-cs-colors")!.hidden = !solid;
     const r = side.querySelector<HTMLInputElement>('input[data-cs="strength"]')!;
     if (document.activeElement !== r) r.value = String(censorPrefs.strength);
     side.querySelector('[data-v="strength"]')!.textContent = String(censorPrefs.strength);
+    side.querySelectorAll<HTMLElement>("[data-cscolor]").forEach((b) => b.classList.toggle("on", b.dataset.cscolor === censorPrefs.color));
+    const custom = side.querySelector<HTMLInputElement>('input[data-cs="color"]')!;
+    const isPreset = censorColors.some(([c]) => c === censorPrefs.color);
+    custom.parentElement!.classList.toggle("on", !isPreset);
+    if (document.activeElement !== custom) custom.value = censorPrefs.color;
   } else if (mode === "pick") {
     const box = side.querySelector<HTMLElement>(".ie-pick")!;
     box.querySelector("i")!.style.background = hovered?.hex ?? "transparent";
@@ -1711,10 +1761,12 @@ function thumbSize(c: HTMLCanvasElement): [number, number] {
 function bindSide(side: HTMLElement) {
   side.addEventListener("click", (e) => {
     if (!doc) return;
-    const pe = penEvent(e);
-    if (pe) {
-      penToText(pe, true);
-      return draw();
+    if (mode === "mark") {
+      const pe = penEvent(e);
+      if (pe) {
+        penToText(pe, true);
+        return draw();
+      }
     }
     const t = e.target as HTMLElement;
     const b = t.closest<HTMLElement>("button");
@@ -1766,6 +1818,11 @@ function bindSide(side: HTMLElement) {
     }
     if (b.dataset.cssize) {
       censorPrefs.brush = Number(b.dataset.cssize);
+      saveCensor();
+      return draw();
+    }
+    if (b.dataset.cscolor) {
+      censorPrefs.color = b.dataset.cscolor;
       saveCensor();
       return draw();
     }
@@ -1837,10 +1894,12 @@ function bindSide(side: HTMLElement) {
   });
   side.addEventListener("input", (e) => {
     if (!doc) return;
-    const pe = penEvent(e);
-    if (pe) {
-      penToText(pe, false);
-      return draw();
+    if (mode === "mark") {
+      const pe = penEvent(e);
+      if (pe) {
+        penToText(pe, false);
+        return draw();
+      }
     }
     const i = e.target as HTMLInputElement;
     const d = doc;
@@ -1850,6 +1909,11 @@ function bindSide(side: HTMLElement) {
     }
     if (i.dataset.cs === "strength") {
       censorPrefs.strength = Number(i.value);
+      saveCensor();
+      return draw();
+    }
+    if (i.dataset.cs === "color") {
+      censorPrefs.color = i.value.toLowerCase();
       saveCensor();
       return draw();
     }

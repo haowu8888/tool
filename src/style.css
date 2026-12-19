@@ -7847,8 +7847,17 @@ a.fl-out-v:hover {
 
 .ie-seg button {
   flex: 1;
+  padding-inline: 6px;
   border: 0 !important;
   background: none !important;
+}
+
+.ie-cs-colors {
+  margin-bottom: 10px;
+}
+
+.ie-cs-colors h3 {
+  margin-top: 6px;
 }
 
 /* 宽屏自适应布局：大窗口下用多列/双栏与弹性高度填满内容，避免左偏与大片留白 */
