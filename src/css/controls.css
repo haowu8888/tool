@@ -86,7 +86,8 @@ select option {
   .l-dialog[open],
   .l-dialog::backdrop,
   .l-toast,
-  .l-menu {
+  .l-menu,
+  .panel.panel-enter {
     animation: none;
   }
 }

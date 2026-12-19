@@ -282,6 +282,9 @@ function select(id: string) {
   app.querySelectorAll<HTMLElement>(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.id === tool.id));
   leave(); // the last tool's listeners
   shows++;
+  panel.classList.remove("panel-enter");
+  void panel.offsetWidth;
+  panel.classList.add("panel-enter");
   tool.render(panel);
 }
 

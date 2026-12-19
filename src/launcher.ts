@@ -193,6 +193,8 @@ function renderBody() {
   loadIcons(body);
 }
 
+const shieldSVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5 13 3.5v4c0 3.2-2.1 5.6-5 6.8-2.9-1.2-5-3.6-5-6.8v-4L8 1.5z"/><path d="M6.2 8.1 7.5 9.4 10 6.8"/></svg>`;
+
 function grid(apps: LauncherApp[], category: string, searching = false) {
   return `<div class="l-grid" data-cat="${esc(category)}">${apps
     .map(
@@ -200,7 +202,7 @@ function grid(apps: LauncherApp[], category: string, searching = false) {
         <button class="l-tile${searching && i === Math.min(selected, apps.length - 1) ? " selected" : ""}" data-id="${a.id}" draggable="${!searching}" title="${esc(a.path + (a.args ? " " + a.args : ""))}">
           ${iconHTML(a.path, a.name)}
           <span class="l-name">${esc(a.name)}</span>
-          ${a.admin ? `<span class="l-badge" title="以管理员身份运行">🛡</span>` : ""}
+          ${a.admin ? `<span class="l-badge" title="以管理员身份运行">${shieldSVG}</span>` : ""}
         </button>`,
     )
     .join("")}</div>`;

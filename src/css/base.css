@@ -11,6 +11,9 @@
   --line: #e5e7eb;
   --accent: #3b82f6;
   --ok: #22c55e;
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05), 0 1px 1px rgb(15 23 42 / 0.03);
+  --shadow-md: 0 6px 18px rgb(15 23 42 / 0.08), 0 1px 3px rgb(15 23 42 / 0.05);
+  --card-hl: inset 0 1px 0 rgb(255 255 255 / 0.7);
 }
 
 /* 主题：data-theme 是设置里选的白天 / 夜晚，没有时跟随系统 */
@@ -25,6 +28,9 @@
   --muted: #9aa0a6;
   --card: #1a1d23;
   --line: #2a2e36;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.34), 0 1px 1px rgb(0 0 0 / 0.22);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.42), 0 1px 3px rgb(0 0 0 / 0.28);
+  --card-hl: inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -34,6 +40,9 @@
     --muted: #9aa0a6;
     --card: #1a1d23;
     --line: #2a2e36;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.34), 0 1px 1px rgb(0 0 0 / 0.22);
+    --shadow-md: 0 8px 24px rgb(0 0 0 / 0.42), 0 1px 3px rgb(0 0 0 / 0.28);
+    --card-hl: inset 0 1px 0 rgb(255 255 255 / 0.04);
   }
 }
 
@@ -59,20 +68,23 @@ body {
 
 button.primary {
   font: inherit;
-  padding: 8px 18px;
+  padding: 7px 16px;
   border: 0;
   border-radius: 8px;
-  background: var(--accent);
+  background: linear-gradient(180deg, color-mix(in srgb, #fff 10%, var(--accent)), var(--accent));
   color: white;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 35%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.18);
   cursor: pointer;
+  transition: filter 0.12s, transform 0.1s, box-shadow 0.12s;
 }
 
 button.primary:not(:disabled):hover {
-  filter: brightness(1.08);
+  filter: brightness(1.07);
 }
 
 button.primary:not(:disabled):active {
   filter: brightness(0.95);
+  transform: translateY(0.5px);
 }
 
 button {
@@ -89,20 +101,26 @@ button {
   padding: 3px;
   gap: 2px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  background: color-mix(in srgb, var(--muted) 13%, transparent);
 }
 
 .s-seg button.on {
   background: var(--card);
   color: var(--accent);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
 }
 
 .s-seg button {
-  padding: 5px 12px;
+  padding: 4px 11px;
   white-space: nowrap;
   border: 0;
   border-radius: 6px;
   background: none;
   cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.s-seg button:not(.on):hover {
+  color: var(--fg);
 }
